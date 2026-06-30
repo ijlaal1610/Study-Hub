@@ -1,0 +1,15 @@
+{
+  "name": "nios-study-hub",
+  "version": "1.0.0",
+  "description": "Distraction-free local-first study assistant for NIOS Class 12 students",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2"
+  },
+  "engines": {
+    "node": ">=16"
+  }
+}

@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NIOS Study Hub</title>
+<link rel="stylesheet" href="libs/katex/katex.min.css">
+<link rel="stylesheet" href="https://use.fontawesome.com/releases/v6.5.1/css/all.css" crossorigin="anonymous" onerror="this.remove()">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,500;8..60,600;8..60,700&family=Karla:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" onerror="this.remove()">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-theme="sepia">
+
+<!-- ============ TOP NAV ============ -->
+<header class="topbar">
+  <div class="brand">
+    <i class="fa-solid fa-graduation-cap"></i>
+    <span>NIOS Study Hub</span>
+  </div>
+  <nav class="topnav">
+    <button class="nav-btn active" data-page="dashboard"><i class="fa-solid fa-house"></i> Dashboard</button>
+    <button class="nav-btn" data-page="reader"><i class="fa-solid fa-book-open"></i> Notes</button>
+    <button class="nav-btn" data-page="search"><i class="fa-solid fa-magnifying-glass"></i> Search</button>
+  </nav>
+  <div class="theme-switch">
+    <button class="theme-btn" data-theme-choice="light" title="Light theme"><i class="fa-solid fa-sun"></i></button>
+    <button class="theme-btn" data-theme-choice="sepia" title="Sepia theme"><i class="fa-solid fa-droplet"></i></button>
+    <button class="theme-btn" data-theme-choice="dark" title="Dark theme"><i class="fa-solid fa-moon"></i></button>
+  </div>
+</header>
+
+<main id="app">
+
+  <!-- ============ PAGE 1: DASHBOARD ============ -->
+  <section class="page active" id="page-dashboard">
+    <div class="dashboard-grid">
+
+      <div class="card goal-card">
+        <h3>Daily Study Goal</h3>
+        <div class="radial-wrap">
+          <svg class="radial" viewBox="0 0 120 120">
+            <circle class="radial-bg" cx="60" cy="60" r="52"></circle>
+            <circle class="radial-fg" id="goal-radial-fg" cx="60" cy="60" r="52"></circle>
+          </svg>
+          <div class="radial-label">
+            <span id="goal-minutes">0</span>/<span id="goal-target">60</span>
+            <small>min</small>
+          </div>
+        </div>
+        <div class="goal-controls">
+          <button id="goal-add-5"><i class="fa-solid fa-plus"></i> 5 min</button>
+          <button id="goal-add-15"><i class="fa-solid fa-plus"></i> 15 min</button>
+          <button id="goal-reset" class="ghost">Reset today</button>
+        </div>
+        <div class="goal-target-edit">
+          <label>Target minutes/day</label>
+          <input type="number" id="goal-target-input" min="5" step="5" value="60">
+        </div>
+      </div>
+
+      <div class="card exam-card">
+        <h3>Exam Commencement</h3>
+        <div class="countdown" id="exam-countdown">
+          <span id="exam-days">--</span>
+          <small>days remaining</small>
+        </div>
+        <label>Exam start date</label>
+        <input type="date" id="exam-date-input">
+      </div>
+
+      <div class="card subjects-overview-card">
+        <h3>Overall Completion</h3>
+        <div class="overall-bar-wrap">
+          <div class="overall-bar"><div class="overall-bar-fg" id="overall-bar-fg"></div></div>
+          <span id="overall-bar-label">0%</span>
+        </div>
+        <p class="muted" id="overall-bar-sub">0 of 0 lessons completed</p>
+      </div>
+
+    </div>
+
+    <h3 class="section-title">Subjects</h3>
+    <div class="subjects-grid" id="subjects-grid">
+      <!-- injected by app.js -->
+    </div>
+  </section>
+
+  <!-- ============ PAGE 2: NOTES READER (3-COLUMN) ============ -->
+  <section class="page" id="page-reader">
+    <div class="reader-layout">
+
+      <!-- LEFT SIDEBAR -->
+      <aside class="reader-col reader-left">
+        <div class="reader-left-header">
+          <select id="reader-subject-select"></select>
+          <select id="reader-lesson-select"></select>
+        </div>
+
+        <div class="left-tabs">
+          <button class="left-tab-btn active" data-left-tab="toc"><i class="fa-solid fa-list"></i> Contents</button>
+          <button class="left-tab-btn" data-left-tab="highlights"><i class="fa-solid fa-highlighter"></i> Highlights</button>
+          <button class="left-tab-btn" data-left-tab="weightage"><i class="fa-solid fa-scale-balanced"></i> Weightage</button>
+        </div>
+
+        <div class="left-tab-panel active" id="left-panel-toc">
+          <ul id="toc-list" class="toc-list"></ul>
+        </div>
+
+        <div class="left-tab-panel" id="left-panel-highlights">
+          <ul id="highlights-list" class="highlights-list"></ul>
+          <p class="muted small" id="highlights-empty">No highlights yet. Select text in your notes to mark it.</p>
+        </div>
+
+        <div class="left-tab-panel" id="left-panel-weightage">
+          <p class="muted small">NIOS Board Marks Weightage Blueprint</p>
+          <div id="weightage-blueprint" class="weightage-blueprint"></div>
+        </div>
+      </aside>
+
+      <!-- MIDDLE: NOTES VIEWER -->
+      <section class="reader-col reader-middle">
+        <div class="reader-middle-header">
+          <h2 id="reader-lesson-title">Select a lesson</h2>
+          <button id="mark-complete-btn" class="ghost"><i class="fa-regular fa-circle-check"></i> Mark complete</button>
+        </div>
+        <div class="notes-viewer" id="notes-viewer">
+          <p class="muted">Choose a subject and lesson from the left panel to begin reading.</p>
+        </div>
+      </section>
+
+      <!-- RIGHT SIDEBAR: RECALL -->
+      <aside class="reader-col reader-right">
+        <div class="right-tabs">
+          <button class="right-tab-btn active" data-right-tab="terms"><i class="fa-solid fa-layer-group"></i> Key Terms</button>
+          <button class="right-tab-btn" data-right-tab="qa"><i class="fa-solid fa-comments"></i> Q&amp;A Practice</button>
+        </div>
+
+        <div class="right-tab-panel active" id="right-panel-terms">
+          <div id="flashcard-wrap" class="flashcard-wrap">
+            <p class="muted small">No key terms detected for this lesson yet. Bold terms (<code>**term**</code>) found in notes will appear here as flashcards.</p>
+          </div>
+          <div class="flashcard-nav" id="flashcard-nav" style="display:none;">
+            <button id="flashcard-prev"><i class="fa-solid fa-arrow-left"></i></button>
+            <span id="flashcard-counter">0 / 0</span>
+            <button id="flashcard-next"><i class="fa-solid fa-arrow-right"></i></button>
+          </div>
+        </div>
+
+        <div class="right-tab-panel" id="right-panel-qa">
+          <div id="qa-wrap" class="qa-wrap">
+            <p class="muted small">No Q&amp;A available for this lesson.</p>
+          </div>
+        </div>
+      </aside>
+
+    </div>
+  </section>
+
+  <!-- ============ PAGE 3: SEARCH ============ -->
+  <section class="page" id="page-search">
+    <div class="search-box">
+      <i class="fa-solid fa-magnifying-glass"></i>
+      <input type="text" id="search-input" placeholder="Search across all your notes...">
+    </div>
+    <p class="muted small" id="search-status"></p>
+    <ul class="search-results" id="search-results"></ul>
+  </section>
+
+</main>
+
+<!-- Selection color tooltip -->
+<div id="selection-tooltip" class="selection-tooltip" style="display:none;">
+  <button data-color="yellow" class="swatch yellow" title="Yellow"></button>
+  <button data-color="green" class="swatch green" title="Green"></button>
+  <button data-color="pink" class="swatch pink" title="Pink"></button>
+  <button data-color="clear" class="swatch clear" title="Remove highlight"><i class="fa-solid fa-eraser"></i></button>
+</div>
+
+<!-- Import modal -->
+<div id="import-modal" class="modal-backdrop" style="display:none;">
+  <div class="modal">
+    <h3>Import Markdown</h3>
+    <label>Subject Key</label>
+    <input type="text" id="import-subject-key" placeholder="e.g. Economics_Class12">
+    <label>Type</label>
+    <select id="import-type">
+      <option value="notes">Notes</option>
+      <option value="qa">Q&amp;A</option>
+    </select>
+    <label>Filename (must end in .md)</label>
+    <input type="text" id="import-filename" placeholder="e.g. Lesson_03_Notes.md">
+    <label>Markdown content</label>
+    <textarea id="import-content" rows="8" placeholder="Paste raw markdown here..."></textarea>
+    <div class="modal-actions">
+      <button class="ghost" id="import-cancel">Cancel</button>
+      <button id="import-submit">Import</button>
+    </div>
+    <p class="muted small" id="import-status"></p>
+  </div>
+</div>
+
+<button id="import-fab" class="fab" title="Import markdown file"><i class="fa-solid fa-file-import"></i></button>
+
+<script src="libs/marked/marked.min.js"></script>
+<script src="libs/katex/katex.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
