@@ -1,0 +1,20 @@
+[
+  {
+    "name": "Economics (Class 12)",
+    "key": "Economics_Class12",
+    "lessons": [
+      {
+        "number": 1,
+        "name": "Overview of Indian Economy",
+        "noteFile": "Lesson_01_Notes.md",
+        "hasQA": true
+      },
+      {
+        "number": 2,
+        "name": "Money and Banking",
+        "noteFile": "Lesson_02_Notes.md",
+        "hasQA": true
+      }
+    ]
+  }
+]

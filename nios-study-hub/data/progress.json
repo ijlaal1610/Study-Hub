@@ -1,0 +1,18 @@
+{
+  "completedLessons": {
+    "Economics_Class12": [1]
+  },
+  "examCommencementDate": "2026-10-15",
+  "dailyStudyGoals": {
+    "targetMinutes": 60,
+    "completedToday": 15,
+    "lastUpdated": "2026-06-30"
+  },
+  "annotations": {
+    "Economics_Class12": {
+      "1": [
+        { "text": "India is a developing economy", "color": "yellow" }
+      ]
+    }
+  }
+}
