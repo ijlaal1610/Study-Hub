@@ -1,0 +1,55 @@
+name: Extract ZIP Once
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install unzip
+        run: sudo apt-get update && sudo apt-get install -y unzip
+
+      - name: Extract project
+        run: |
+          mkdir extracted
+          unzip -o nios-study-hub.zip -d extracted
+
+          # Find the first directory inside the ZIP
+          PROJECT_DIR=$(find extracted -mindepth 1 -maxdepth 1 -type d | head -n 1)
+
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "No project directory found!"
+            exit 1
+          fi
+
+          # Move everything (including hidden files) to repository root
+          shopt -s dotglob
+          mv "$PROJECT_DIR"/* .
+          shopt -u dotglob
+
+          # Cleanup
+          rm -rf extracted
+          rm -f nios-study-hub.zip
+
+      - name: Commit extracted files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add .
+
+          if git diff --cached --quiet; then
+            echo "Nothing to commit."
+            exit 0
+          fi
+
+          git commit -m "Extract nios-study-hub.zip"
+          git push
