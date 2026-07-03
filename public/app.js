@@ -44,7 +44,19 @@
     currentLesson: null,     // lesson object {number, name, noteFile, hasQA}
     currentNotesRaw: '',     // raw markdown for current lesson (for highlight matching)
     flashcards: [],
-    flashcardIndex: 0
+    flashcardIndex: 0,
+
+    // Practice page
+    practiceSubjectKey: null,
+    practiceLesson: null,
+    practiceFlashcards: [],
+    practiceFlashcardIndex: 0,
+    quiz: {
+      questions: [],
+      index: 0,
+      score: 0,
+      review: []   // { question, picked, correct, isRight }
+    }
   };
 
   // Weightage blueprint is static reference data (NIOS board exam structure).
@@ -68,7 +80,8 @@
     bindReaderControls();
     bindSelectionTooltip();
     bindSearch();
-    bindImportModal();
+    bindManage();
+    bindPractice();
 
     try {
       const [subjects, progress] = await Promise.all([
@@ -86,6 +99,7 @@
     renderWeightageBlueprint();
     renderDashboard();
     populateReaderSelectors();
+    populatePracticeSelectors();
     applySavedTheme();
   }
 
@@ -97,7 +111,8 @@
         { targetMinutes: 60, completedToday: 0, lastUpdated: null },
         p.dailyStudyGoals || {}
       ),
-      annotations: p.annotations || {}
+      annotations: p.annotations || {},
+      quizScores: p.quizScores || {}
     };
   }
 
@@ -126,6 +141,8 @@
     document.querySelectorAll('.nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.page === pageName));
     document.querySelectorAll('.page').forEach((p) => p.classList.toggle('active', p.id === `page-${pageName}`));
     if (pageName === 'dashboard') renderDashboard();
+    if (pageName === 'manage') loadManagePage();
+    if (pageName === 'guide') loadGuidePage();
   }
 
   function bindThemeSwitch() {
@@ -336,6 +353,7 @@
       renderHighlights();
       renderFlashcards(raw);
       updateMarkCompleteButton();
+      setReaderMobilePanel('middle'); // always land on notes after loading
     } catch (err) {
       viewer.innerHTML = `<p class="muted">Could not load notes for this lesson (${escapeHtml(err.message)}).</p>`;
       state.currentNotesRaw = '';
@@ -474,6 +492,36 @@
         document.querySelectorAll('.right-tab-btn').forEach((b) => b.classList.toggle('active', b === btn));
         document.querySelectorAll('.right-tab-panel').forEach((p) => p.classList.toggle('active', p.id === `right-panel-${btn.dataset.rightTab}`));
       });
+    });
+
+    // Mobile bottom tab bar — switch which column is visible
+    document.querySelectorAll('.rmn-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.show; // 'left' | 'middle' | 'right'
+        document.querySelectorAll('.rmn-btn').forEach((b) => b.classList.toggle('active', b === btn));
+        document.querySelectorAll('.reader-col').forEach((col) => {
+          const matches =
+            (target === 'left'   && col.classList.contains('reader-left'))   ||
+            (target === 'middle' && col.classList.contains('reader-middle'))  ||
+            (target === 'right'  && col.classList.contains('reader-right'));
+          col.classList.toggle('mobile-active', matches);
+        });
+      });
+    });
+    // Default active on mobile: middle (notes)
+    setReaderMobilePanel('middle');
+  }
+
+  function setReaderMobilePanel(panel) {
+    document.querySelectorAll('.reader-col').forEach((col) => {
+      const matches =
+        (panel === 'left'   && col.classList.contains('reader-left'))   ||
+        (panel === 'middle' && col.classList.contains('reader-middle'))  ||
+        (panel === 'right'  && col.classList.contains('reader-right'));
+      col.classList.toggle('mobile-active', matches);
+    });
+    document.querySelectorAll('.rmn-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.show === panel);
     });
   }
 
@@ -719,21 +767,23 @@
   // ---------------------------------------------------------------
   // 14. Q&A — Write-to-Compare active recall tester
   // ---------------------------------------------------------------
-  async function loadQA(subjectKey, lesson) {
-    const wrap = document.getElementById('qa-wrap');
+  async function loadQA(subjectKey, lesson, containerId) {
+    containerId = containerId || 'qa-wrap';
+    const wrap = document.getElementById(containerId);
     wrap.innerHTML = '<p class="muted small">Loading questions…</p>';
 
     const qaFilename = lesson.noteFile.replace(/Notes\.md$/i, 'QA.md').replace(/_Notes\.md$/i, '_QA.md');
     try {
       const raw = await apiGet(`/api/qa/${encodeURIComponent(subjectKey)}/${encodeURIComponent(qaFilename)}`);
-      renderQA(raw);
+      renderQA(raw, containerId);
     } catch (err) {
       wrap.innerHTML = '<p class="muted small">No Q&amp;A available for this lesson.</p>';
     }
   }
 
-  function renderQA(rawMarkdown) {
-    const wrap = document.getElementById('qa-wrap');
+  function renderQA(rawMarkdown, containerId) {
+    containerId = containerId || 'qa-wrap';
+    const wrap = document.getElementById(containerId);
     wrap.innerHTML = '';
 
     const pairs = parseQAMarkdown(rawMarkdown);
@@ -790,6 +840,332 @@
       pairs.push({ question, answer });
     });
     return pairs;
+  }
+
+  // ---------------------------------------------------------------
+  // 14.5 Practice page — Flashcards / Quiz (MCQ) / Q&A, all on one
+  //      dedicated page with its own subject + lesson selectors.
+  // ---------------------------------------------------------------
+
+  function bindPractice() {
+    document.querySelectorAll('.practice-tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.practice-tab-btn').forEach((b) => b.classList.toggle('active', b === btn));
+        document.querySelectorAll('.practice-tab-panel').forEach((p) => p.classList.toggle('active', p.id === `practice-panel-${btn.dataset.practiceTab}`));
+      });
+    });
+
+    document.getElementById('practice-flashcard-prev').addEventListener('click', () => {
+      if (!state.practiceFlashcards.length) return;
+      state.practiceFlashcardIndex = (state.practiceFlashcardIndex - 1 + state.practiceFlashcards.length) % state.practiceFlashcards.length;
+      renderPracticeFlashcard();
+    });
+    document.getElementById('practice-flashcard-next').addEventListener('click', () => {
+      if (!state.practiceFlashcards.length) return;
+      state.practiceFlashcardIndex = (state.practiceFlashcardIndex + 1) % state.practiceFlashcards.length;
+      renderPracticeFlashcard();
+    });
+
+    document.getElementById('quiz-start-btn').addEventListener('click', startQuiz);
+    document.getElementById('quiz-retake-btn').addEventListener('click', startQuiz);
+  }
+
+  function populatePracticeSelectors() {
+    const subjectSelect = document.getElementById('practice-subject-select');
+    subjectSelect.innerHTML = state.subjects
+      .map((s) => `<option value="${escapeAttr(s.key)}">${escapeHtml(s.name)}</option>`)
+      .join('');
+
+    subjectSelect.addEventListener('change', () => {
+      populatePracticeLessonSelector(subjectSelect.value);
+      const subject = state.subjects.find((s) => s.key === subjectSelect.value);
+      if (subject && subject.lessons.length) {
+        loadPracticeLesson(subject.key, subject.lessons[0].number);
+      }
+    });
+
+    if (state.subjects.length) {
+      subjectSelect.value = state.subjects[0].key;
+      populatePracticeLessonSelector(state.subjects[0].key);
+      if (state.subjects[0].lessons.length) {
+        loadPracticeLesson(state.subjects[0].key, state.subjects[0].lessons[0].number);
+      }
+    }
+  }
+
+  function populatePracticeLessonSelector(subjectKey) {
+    const subject = state.subjects.find((s) => s.key === subjectKey);
+    const lessonSelect = document.getElementById('practice-lesson-select');
+    if (!subject) { lessonSelect.innerHTML = ''; return; }
+
+    lessonSelect.innerHTML = subject.lessons
+      .map((l) => `<option value="${l.number}">Lesson ${l.number}: ${escapeHtml(l.name)}</option>`)
+      .join('');
+
+    lessonSelect.onchange = () => loadPracticeLesson(subjectKey, parseInt(lessonSelect.value, 10));
+  }
+
+  async function loadPracticeLesson(subjectKey, lessonNumber) {
+    const subject = state.subjects.find((s) => s.key === subjectKey);
+    if (!subject) return;
+    const lesson = subject.lessons.find((l) => l.number === lessonNumber);
+    if (!lesson) return;
+
+    state.practiceSubjectKey = subjectKey;
+    state.practiceLesson = lesson;
+
+    // Flashcards — derived from the lesson's notes markdown.
+    document.getElementById('practice-flashcard-wrap').innerHTML = '<p class="muted small">Loading…</p>';
+    try {
+      const raw = await apiGet(`/api/notes/${encodeURIComponent(subjectKey)}/${encodeURIComponent(lesson.noteFile)}`);
+      state.practiceFlashcards = extractFlashcards(raw);
+    } catch (err) {
+      state.practiceFlashcards = [];
+    }
+    state.practiceFlashcardIndex = 0;
+    renderPracticeFlashcard();
+
+    // Q&A — full page version.
+    if (lesson.hasQA) {
+      loadQA(subjectKey, lesson, 'practice-qa-wrap');
+    } else {
+      document.getElementById('practice-qa-wrap').innerHTML = '<p class="muted small">No Q&amp;A available for this lesson.</p>';
+    }
+
+    // Quiz — reset to intro screen for the newly selected lesson.
+    resetQuizToIntro();
+  }
+
+  // ---- Practice flashcards ----
+
+  function renderPracticeFlashcard() {
+    const wrap = document.getElementById('practice-flashcard-wrap');
+    const nav = document.getElementById('practice-flashcard-nav');
+
+    if (!state.practiceFlashcards.length) {
+      wrap.innerHTML = '<p class="muted">No key terms detected for this lesson. Bold terms (<code>**term**</code>) in the notes become flashcards here.</p>';
+      nav.style.display = 'none';
+      return;
+    }
+
+    nav.style.display = 'flex';
+    const card = state.practiceFlashcards[state.practiceFlashcardIndex];
+    wrap.innerHTML = `
+      <div class="practice-flashcard" id="practice-flashcard-face">
+        <span class="fc-face-label" id="practice-flashcard-face-label">Term</span>
+        <span id="practice-flashcard-text">${escapeHtml(card.term)}</span>
+        <span class="fc-hint">Tap to flip</span>
+      </div>
+    `;
+    let flipped = false;
+    document.getElementById('practice-flashcard-face').addEventListener('click', () => {
+      flipped = !flipped;
+      document.getElementById('practice-flashcard-text').textContent = flipped ? card.def : card.term;
+      document.getElementById('practice-flashcard-face-label').textContent = flipped ? 'Definition' : 'Term';
+    });
+
+    document.getElementById('practice-flashcard-counter').textContent = `${state.practiceFlashcardIndex + 1} / ${state.practiceFlashcards.length}`;
+  }
+
+  // Shared bold-term extraction, used by both the reader sidebar and the practice page.
+  function extractFlashcards(rawMarkdown) {
+    const termRegex = /\*\*([^*\n]{2,60})\*\*(?:\s*[:\u2014-]\s*([^\n]{0,260}))?/g;
+    const seen = new Set();
+    const cards = [];
+    let match;
+    while ((match = termRegex.exec(rawMarkdown))) {
+      const term = match[1].trim();
+      const def = (match[2] || '').trim();
+      if (seen.has(term.toLowerCase())) continue;
+      seen.add(term.toLowerCase());
+      cards.push({ term, def: def || 'No inline definition found in notes — use this as a recall cue.' });
+    }
+    return cards;
+  }
+
+  // ---- Quiz (MCQ) ----
+
+  function resetQuizToIntro() {
+    document.getElementById('quiz-intro').style.display = 'flex';
+    document.getElementById('quiz-active').style.display = 'none';
+    document.getElementById('quiz-results').style.display = 'none';
+
+    const lesson = state.practiceLesson;
+    const startBtn = document.getElementById('quiz-start-btn');
+    const bestScoreEl = document.getElementById('quiz-best-score');
+
+    if (!lesson || !lesson.hasMCQ) {
+      startBtn.disabled = true;
+      startBtn.textContent = 'No quiz for this lesson';
+      bestScoreEl.textContent = '';
+      return;
+    }
+    startBtn.disabled = false;
+    startBtn.innerHTML = '<i class="fa-solid fa-play"></i> Start Quiz';
+
+    const saved = (state.progress.quizScores[state.practiceSubjectKey] || {})[lesson.number];
+    bestScoreEl.textContent = saved ? `Best score: ${saved.correct}/${saved.total} (${Math.round((saved.correct / saved.total) * 100)}%)` : 'Not attempted yet.';
+  }
+
+  async function startQuiz() {
+    const subjectKey = state.practiceSubjectKey;
+    const lesson = state.practiceLesson;
+    if (!subjectKey || !lesson || !lesson.hasMCQ) return;
+
+    const mcqFilename = lesson.noteFile.replace(/_Notes\.md$/i, '_MCQ.md').replace(/Notes\.md$/i, 'MCQ.md');
+
+    document.getElementById('quiz-intro').style.display = 'none';
+    document.getElementById('quiz-results').style.display = 'none';
+    document.getElementById('quiz-active').style.display = 'block';
+    document.getElementById('quiz-question-wrap').innerHTML = '<p class="muted small">Loading questions…</p>';
+
+    try {
+      const raw = await apiGet(`/api/mcq/${encodeURIComponent(subjectKey)}/${encodeURIComponent(mcqFilename)}`);
+      state.quiz.questions = parseMCQMarkdown(raw);
+    } catch (err) {
+      state.quiz.questions = [];
+    }
+
+    if (!state.quiz.questions.length) {
+      document.getElementById('quiz-question-wrap').innerHTML = '<p class="muted small">No quiz questions found for this lesson.</p>';
+      return;
+    }
+
+    state.quiz.index = 0;
+    state.quiz.score = 0;
+    state.quiz.review = [];
+    renderQuizQuestion();
+  }
+
+  function parseMCQMarkdown(raw) {
+    // Expected format per question:
+    // ## Q1. Question text?
+    // A) option
+    // B) option
+    // C) option
+    // D) option
+    // **Answer:** B
+    // **Explanation:** optional text
+    const questions = [];
+    const blocks = raw.split(/\n(?=##\s)/g);
+
+    blocks.forEach((block) => {
+      const qMatch = block.match(/^##\s*Q?\d*\.?\s*(.+)/);
+      if (!qMatch) return;
+      const question = qMatch[1].trim();
+
+      const optionMatches = [...block.matchAll(/^([A-D])\)\s*(.+)$/gm)];
+      if (!optionMatches.length) return;
+      const options = optionMatches.map((m) => ({ letter: m[1], text: m[2].trim() }));
+
+      const answerMatch = block.match(/\*\*Answer:?\*\*\s*([A-D])/i);
+      if (!answerMatch) return;
+      const answerLetter = answerMatch[1].toUpperCase();
+
+      const explanationMatch = block.match(/\*\*Explanation:?\*\*\s*([\s\S]+?)(?=\n##|\n*$)/i);
+      const explanation = explanationMatch ? explanationMatch[1].trim().replace(/\n+/g, ' ') : '';
+
+      questions.push({ question, options, answerLetter, explanation });
+    });
+
+    return questions;
+  }
+
+  function renderQuizQuestion() {
+    const q = state.quiz.questions[state.quiz.index];
+    const total = state.quiz.questions.length;
+
+    document.getElementById('quiz-progress-label').textContent = `Question ${state.quiz.index + 1} of ${total} \u00b7 Score: ${state.quiz.score}`;
+    document.getElementById('quiz-progress-fg').style.width = `${(state.quiz.index / total) * 100}%`;
+
+    const wrap = document.getElementById('quiz-question-wrap');
+    wrap.innerHTML = `
+      <div class="quiz-question-card">
+        <div class="quiz-question-text">${escapeHtml(q.question)}</div>
+        <div class="quiz-options">
+          ${q.options.map((opt) => `
+            <button class="quiz-option-btn" data-letter="${opt.letter}">
+              <span class="opt-letter">${opt.letter}</span>
+              <span>${escapeHtml(opt.text)}</span>
+            </button>
+          `).join('')}
+        </div>
+        <div class="quiz-explanation" id="quiz-explanation" style="display:none;"></div>
+        <button class="quiz-next-btn" id="quiz-next-btn" style="display:none;">
+          ${state.quiz.index + 1 < total ? 'Next Question <i class="fa-solid fa-arrow-right"></i>' : 'See Results <i class="fa-solid fa-flag-checkered"></i>'}
+        </button>
+      </div>
+    `;
+
+    wrap.querySelectorAll('.quiz-option-btn').forEach((btn) => {
+      btn.addEventListener('click', () => handleQuizAnswer(btn.dataset.letter, q));
+    });
+  }
+
+  function handleQuizAnswer(pickedLetter, question) {
+    const isRight = pickedLetter === question.answerLetter;
+    if (isRight) state.quiz.score += 1;
+
+    state.quiz.review.push({
+      question: question.question,
+      picked: pickedLetter,
+      correct: question.answerLetter,
+      isRight
+    });
+
+    document.querySelectorAll('.quiz-option-btn').forEach((btn) => {
+      btn.disabled = true;
+      if (btn.dataset.letter === question.answerLetter) btn.classList.add('correct');
+      if (btn.dataset.letter === pickedLetter && !isRight) btn.classList.add('incorrect');
+    });
+
+    if (question.explanation) {
+      const expl = document.getElementById('quiz-explanation');
+      expl.textContent = question.explanation;
+      expl.style.display = 'block';
+    }
+
+    const nextBtn = document.getElementById('quiz-next-btn');
+    nextBtn.style.display = 'inline-flex';
+    nextBtn.addEventListener('click', advanceQuiz, { once: true });
+  }
+
+  function advanceQuiz() {
+    state.quiz.index += 1;
+    if (state.quiz.index >= state.quiz.questions.length) {
+      finishQuiz();
+    } else {
+      renderQuizQuestion();
+    }
+  }
+
+  function finishQuiz() {
+    document.getElementById('quiz-active').style.display = 'none';
+    document.getElementById('quiz-results').style.display = 'block';
+
+    const total = state.quiz.questions.length;
+    const score = state.quiz.score;
+    const pct = Math.round((score / total) * 100);
+
+    document.getElementById('quiz-score-headline').textContent = `You scored ${score} / ${total} (${pct}%)`;
+
+    document.getElementById('quiz-review-list').innerHTML = state.quiz.review.map((r, i) => `
+      <div class="quiz-review-item ${r.isRight ? 'right' : 'wrong'}">
+        <div class="qri-status">${r.isRight ? 'Correct' : 'Incorrect'}</div>
+        <div class="qri-q">Q${i + 1}. ${escapeHtml(r.question)}</div>
+        <div class="muted small">Your answer: ${escapeHtml(r.picked)} ${r.isRight ? '' : `&middot; Correct answer: ${escapeHtml(r.correct)}`}</div>
+      </div>
+    `).join('');
+
+    // Persist best score for this lesson.
+    const subjectKey = state.practiceSubjectKey;
+    const lessonNum = state.practiceLesson.number;
+    if (!state.progress.quizScores[subjectKey]) state.progress.quizScores[subjectKey] = {};
+    const existing = state.progress.quizScores[subjectKey][lessonNum];
+    if (!existing || score > existing.correct) {
+      state.progress.quizScores[subjectKey][lessonNum] = { correct: score, total, date: todayStr() };
+      saveProgress();
+    }
   }
 
   // ---------------------------------------------------------------
@@ -858,38 +1234,468 @@
   }
 
   // ---------------------------------------------------------------
-  // 16. Import modal
   // ---------------------------------------------------------------
-  function bindImportModal() {
-    const fab = document.getElementById('import-fab');
-    const modal = document.getElementById('import-modal');
-    const cancelBtn = document.getElementById('import-cancel');
-    const submitBtn = document.getElementById('import-submit');
-    const statusEl = document.getElementById('import-status');
+  // 16. Manage page — subjects, lessons, content editors, PDF upload
+  // ---------------------------------------------------------------
 
-    fab.addEventListener('click', () => { modal.style.display = 'flex'; statusEl.textContent = ''; });
-    cancelBtn.addEventListener('click', () => { modal.style.display = 'none'; });
-    modal.addEventListener('click', (e) => { if (e.target === modal) modal.style.display = 'none'; });
+  const manage = {
+    subjects: [],
+    selectedSubjectId: null,
+    selectedLessonId: null,
+    activeEditorTab: 'notes'
+  };
 
-    submitBtn.addEventListener('click', async () => {
-      const subjectKey = document.getElementById('import-subject-key').value.trim();
-      const type = document.getElementById('import-type').value;
-      const filename = document.getElementById('import-filename').value.trim();
-      const content = document.getElementById('import-content').value;
+  function bindManage() {
+    document.getElementById('new-subject-btn').addEventListener('click', showNewSubjectModal);
+    document.getElementById('new-lesson-btn').addEventListener('click', showNewLessonModal);
+    document.getElementById('delete-lesson-btn').addEventListener('click', deleteSelectedLesson);
 
-      if (!subjectKey || !filename || !content) {
-        statusEl.textContent = 'Please fill in all fields.';
-        return;
-      }
+    // Mobile back button
+    document.getElementById('manage-back-btn').addEventListener('click', manageGoBack);
 
-      statusEl.textContent = 'Importing…';
-      try {
-        await apiPost('/api/import', { subjectKey, type, filename, content });
-        statusEl.textContent = 'Imported successfully. Add this lesson to data/subjects.json to see it in the reader.';
-      } catch (err) {
-        statusEl.textContent = `Import failed: ${err.message}`;
+    // editor tabs
+    document.querySelectorAll('.editor-tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        manage.activeEditorTab = btn.dataset.editorTab;
+        document.querySelectorAll('.editor-tab-btn').forEach(b => b.classList.toggle('active', b === btn));
+        document.querySelectorAll('.editor-tab-panel').forEach(p => p.classList.toggle('active', p.id === `editor-panel-${btn.dataset.editorTab}`));
+        if (manage.selectedLessonId) loadEditorContent(manage.selectedLessonId, manage.activeEditorTab);
+      });
+    });
+
+    // save buttons
+    document.getElementById('save-notes-btn').addEventListener('click', () => saveEditorContent('notes'));
+    document.getElementById('save-qa-btn').addEventListener  ('click', () => saveEditorContent('qa'));
+    document.getElementById('save-mcq-btn').addEventListener ('click', () => saveEditorContent('mcq'));
+
+    // has_qa / has_mcq checkboxes
+    document.getElementById('editor-has-qa').addEventListener('change', saveMetaFlags);
+    document.getElementById('editor-has-mcq').addEventListener('change', saveMetaFlags);
+
+    // PDF upload
+    bindPdfUpload();
+
+    // Ctrl+S shortcut in any content editor
+    document.querySelectorAll('.content-editor').forEach(ta => {
+      ta.addEventListener('keydown', e => {
+        if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+          e.preventDefault();
+          saveEditorContent(manage.activeEditorTab);
+        }
+      });
+    });
+  }
+
+  async function loadManagePage() {
+    try {
+      manage.subjects = await apiGet('/api/admin/subjects');
+    } catch (_) { manage.subjects = state.subjects; }
+    renderManageSubjectsList();
+    setManageMobileDepth(0);
+  }
+
+  function isMobile() { return window.innerWidth <= 640; }
+
+  function setManageMobileDepth(depth) {
+    const layout = document.querySelector('.manage-layout');
+    const bar    = document.getElementById('manage-mobile-bar');
+    const backLbl = document.getElementById('manage-back-label');
+    const title   = document.getElementById('manage-mobile-title');
+    if (!layout) return;
+    layout.dataset.depth = depth;
+    if (!isMobile()) { bar.style.display = 'none'; return; }
+    bar.style.display = depth === 0 ? 'none' : 'flex';
+    if (depth === 1) {
+      backLbl.textContent = 'Subjects';
+      const subj = manage.subjects.find(s => s.id === manage.selectedSubjectId);
+      title.textContent = subj ? subj.name : '';
+    } else if (depth === 2) {
+      backLbl.textContent = 'Lessons';
+      const lesson = findManageLesson(manage.selectedLessonId);
+      title.textContent = lesson ? lesson.name : '';
+    }
+  }
+
+  function manageGoBack() {
+    const depth = parseInt(document.querySelector('.manage-layout').dataset.depth || '0', 10);
+    if (depth === 2) {
+      manage.selectedLessonId = null;
+      document.getElementById('manage-editor-body').style.display = 'none';
+      document.getElementById('manage-editor-placeholder').style.display = 'flex';
+      setManageMobileDepth(1);
+    } else if (depth === 1) {
+      manage.selectedSubjectId = null;
+      setManageMobileDepth(0);
+      renderManageSubjectsList();
+    }
+  }
+
+  function renderManageSubjectsList() {
+    const ul = document.getElementById('manage-subjects-list');
+    ul.innerHTML = '';
+    manage.subjects.forEach(subj => {
+      const li = document.createElement('li');
+      li.dataset.id = subj.id;
+      li.innerHTML = `
+        <i class="fa-solid fa-book"></i>
+        <span class="manage-item-name">${escapeHtml(subj.name)}</span>
+        <button class="manage-item-del" title="Delete subject"><i class="fa-solid fa-trash"></i></button>
+      `;
+      li.classList.toggle('active', subj.id === manage.selectedSubjectId);
+      li.querySelector('.manage-item-name').addEventListener('click', () => selectManageSubject(subj.id));
+      li.querySelector('i.fa-solid.fa-book').addEventListener('click', () => selectManageSubject(subj.id));
+      li.querySelector('.manage-item-del').addEventListener('click', e => { e.stopPropagation(); deleteSubject(subj.id, subj.name); });
+      ul.appendChild(li);
+    });
+  }
+
+  function selectManageSubject(id) {
+    manage.selectedSubjectId = id;
+    manage.selectedLessonId = null;
+    renderManageSubjectsList();
+    const subj = manage.subjects.find(s => s.id === id);
+    document.getElementById('manage-lessons-title').textContent = subj ? subj.name : 'Lessons';
+    renderManageLessonsList(subj ? subj.lessons : []);
+    document.getElementById('manage-editor-body').style.display = 'none';
+    document.getElementById('manage-editor-placeholder').style.display = 'flex';
+    setManageMobileDepth(1);
+  }
+
+  function renderManageLessonsList(lessons) {
+    const ul = document.getElementById('manage-lessons-list');
+    const empty = document.getElementById('lessons-empty');
+    ul.innerHTML = '';
+    empty.style.display = lessons.length ? 'none' : 'block';
+    lessons.forEach(l => {
+      const li = document.createElement('li');
+      li.dataset.id = l.id;
+      li.innerHTML = `
+        <span class="manage-item-name">L${l.number}: ${escapeHtml(l.name)}</span>
+        <button class="manage-item-del" title="Delete lesson"><i class="fa-solid fa-trash"></i></button>
+      `;
+      li.classList.toggle('active', l.id === manage.selectedLessonId);
+      li.querySelector('.manage-item-name').addEventListener('click', () => selectManageLesson(l));
+      li.querySelector('.manage-item-del').addEventListener('click', e => { e.stopPropagation(); deleteLesson(l.id, l.name); });
+      ul.appendChild(li);
+    });
+  }
+
+  async function selectManageLesson(lesson) {
+    manage.selectedLessonId = lesson.id;
+    renderManageLessonsList(manage.subjects.find(s => s.id === manage.selectedSubjectId)?.lessons || []);
+
+    document.getElementById('manage-editor-placeholder').style.display = 'none';
+    document.getElementById('manage-editor-body').style.display = 'block';
+    document.getElementById('manage-editor-title').textContent = `Lesson ${lesson.number}: ${lesson.name}`;
+    document.getElementById('editor-has-qa').checked  = !!lesson.hasQA;
+    document.getElementById('editor-has-mcq').checked = !!lesson.hasMCQ;
+
+    // load active tab content
+    await loadEditorContent(lesson.id, manage.activeEditorTab);
+    setEditorStatus('');
+    setManageMobileDepth(2);
+  }
+
+  async function loadEditorContent(lessonId, type) {
+    const ta = document.getElementById(`editor-${type}`);
+    ta.value = 'Loading…';
+    try {
+      const { content } = await apiGet(`/api/admin/lessons/${lessonId}/content/${type}`);
+      ta.value = content || '';
+    } catch (_) { ta.value = ''; }
+  }
+
+  async function saveEditorContent(type) {
+    if (!manage.selectedLessonId) return;
+    const ta = document.getElementById(`editor-${type}`);
+    const status = document.getElementById('editor-save-status');
+    status.textContent = 'Saving…';
+    try {
+      await apiPut(`/api/admin/lessons/${manage.selectedLessonId}/content/${type}`, { content: ta.value });
+      status.textContent = `Saved at ${new Date().toLocaleTimeString()}`;
+      // refresh state.subjects so reader/practice sees new content
+      state.subjects = await apiGet('/api/subjects');
+      populateReaderSelectors();
+      populatePracticeSelectors();
+      // update flags in manage.subjects
+      await refreshManageSubjects();
+    } catch (err) {
+      status.textContent = `Save failed: ${err.message}`;
+    }
+  }
+
+  async function saveMetaFlags() {
+    if (!manage.selectedLessonId) return;
+    const has_qa  = document.getElementById('editor-has-qa').checked;
+    const has_mcq = document.getElementById('editor-has-mcq').checked;
+    const lesson  = findManageLesson(manage.selectedLessonId);
+    if (!lesson) return;
+    try {
+      await apiPatch(`/api/admin/lessons/${manage.selectedLessonId}`, { name: lesson.name, has_qa, has_mcq });
+      await refreshManageSubjects();
+    } catch (err) { console.error('saveMetaFlags', err); }
+  }
+
+  function findManageLesson(id) {
+    for (const s of manage.subjects) {
+      const l = s.lessons.find(l => l.id === id);
+      if (l) return l;
+    }
+    return null;
+  }
+
+  async function refreshManageSubjects() {
+    manage.subjects = await apiGet('/api/admin/subjects');
+    state.subjects = manage.subjects;
+    renderManageSubjectsList();
+    if (manage.selectedSubjectId) {
+      const subj = manage.subjects.find(s => s.id === manage.selectedSubjectId);
+      if (subj) renderManageLessonsList(subj.lessons);
+    }
+    // keep mobile depth indicator consistent
+    const depth = parseInt(document.querySelector('.manage-layout')?.dataset.depth || '0', 10);
+    setManageMobileDepth(depth);
+  }
+
+  // ---- subject / lesson creation ----
+
+  function showNewSubjectModal() {
+    openSimpleModal({
+      title: 'New Subject',
+      fields: [
+        { id: 'ns-name', label: 'Subject name', placeholder: 'e.g. Accountancy (Class 12)' },
+        { id: 'ns-key',  label: 'Key (letters, numbers, underscores only)', placeholder: 'e.g. Accountancy_Class12' }
+      ],
+      submitLabel: 'Create Subject',
+      onSubmit: async (vals) => {
+        const [name, key] = vals;
+        if (!name || !key) throw new Error('Both fields are required');
+        await apiPost('/api/admin/subjects', { name, key });
+        await refreshManageSubjects();
       }
     });
+  }
+
+  function showNewLessonModal() {
+    if (!manage.selectedSubjectId) return alert('Select a subject first.');
+    const subj = manage.subjects.find(s => s.id === manage.selectedSubjectId);
+    const nextNum = subj ? Math.max(0, ...subj.lessons.map(l => l.number)) + 1 : 1;
+    openSimpleModal({
+      title: `Add lesson to: ${subj ? subj.name : ''}`,
+      fields: [
+        { id: 'nl-num',  label: 'Lesson number', placeholder: String(nextNum), value: String(nextNum) },
+        { id: 'nl-name', label: 'Lesson name',   placeholder: 'e.g. Overview of Indian Economy' }
+      ],
+      submitLabel: 'Create Lesson',
+      onSubmit: async (vals) => {
+        const [num, name] = vals;
+        if (!num || !name) throw new Error('Both fields are required');
+        await apiPost('/api/admin/lessons', { subject_id: manage.selectedSubjectId, number: parseInt(num, 10), name, has_qa: false, has_mcq: false });
+        await refreshManageSubjects();
+        state.subjects = manage.subjects;
+        populateReaderSelectors();
+        populatePracticeSelectors();
+      }
+    });
+  }
+
+  async function deleteSubject(id, name) {
+    if (!confirm(`Delete subject "${name}" and ALL its lessons and content? This cannot be undone.`)) return;
+    await apiDelete(`/api/admin/subjects/${id}`);
+    if (manage.selectedSubjectId === id) {
+      manage.selectedSubjectId = null;
+      manage.selectedLessonId = null;
+    }
+    await refreshManageSubjects();
+    state.subjects = manage.subjects;
+    populateReaderSelectors();
+    populatePracticeSelectors();
+    renderDashboard();
+  }
+
+  async function deleteLesson(id, name) {
+    if (!confirm(`Delete lesson "${name}" and all its notes, Q&A, and MCQ content?`)) return;
+    await apiDelete(`/api/admin/lessons/${id}`);
+    if (manage.selectedLessonId === id) {
+      manage.selectedLessonId = null;
+      document.getElementById('manage-editor-body').style.display = 'none';
+      document.getElementById('manage-editor-placeholder').style.display = 'flex';
+    }
+    await refreshManageSubjects();
+    state.subjects = manage.subjects;
+    populateReaderSelectors();
+    populatePracticeSelectors();
+  }
+
+  async function deleteSelectedLesson() {
+    if (!manage.selectedLessonId) return;
+    const lesson = findManageLesson(manage.selectedLessonId);
+    if (lesson) await deleteLesson(lesson.id, lesson.name);
+  }
+
+  // ---- Generic modal helper ----
+
+  function openSimpleModal({ title, fields, submitLabel, onSubmit }) {
+    const backdrop = document.createElement('div');
+    backdrop.className = 'modal-backdrop';
+    backdrop.style.display = 'flex';
+
+    const fieldHtml = fields.map(f => `
+      <label>${escapeHtml(f.label)}</label>
+      <input type="text" id="smodal-${f.id}" placeholder="${escapeAttr(f.placeholder || '')}" value="${escapeAttr(f.value || '')}">
+    `).join('');
+
+    backdrop.innerHTML = `
+      <div class="modal">
+        <h3>${escapeHtml(title)}</h3>
+        ${fieldHtml}
+        <div class="modal-actions">
+          <button class="ghost" id="smodal-cancel">Cancel</button>
+          <button id="smodal-submit">${escapeHtml(submitLabel)}</button>
+        </div>
+        <p class="muted small" id="smodal-status"></p>
+      </div>
+    `;
+    document.body.appendChild(backdrop);
+
+    backdrop.querySelector('#smodal-cancel').addEventListener('click', () => backdrop.remove());
+    backdrop.addEventListener('click', e => { if (e.target === backdrop) backdrop.remove(); });
+    backdrop.querySelector('#smodal-submit').addEventListener('click', async () => {
+      const vals = fields.map(f => backdrop.querySelector(`#smodal-${f.id}`).value.trim());
+      const statusEl = backdrop.querySelector('#smodal-status');
+      statusEl.textContent = 'Working…';
+      try {
+        await onSubmit(vals);
+        backdrop.remove();
+      } catch (err) {
+        statusEl.textContent = err.message;
+      }
+    });
+
+    // focus first input
+    setTimeout(() => { const first = backdrop.querySelector('input'); if (first) first.focus(); }, 50);
+  }
+
+  // ---- PDF upload ----
+
+  function bindPdfUpload() {
+    const dropZone  = document.getElementById('pdf-drop-zone');
+    const fileInput = document.getElementById('pdf-file-input');
+    const progress  = document.getElementById('pdf-progress');
+    const result    = document.getElementById('pdf-result');
+    const extracted = document.getElementById('pdf-extracted-text');
+
+    dropZone.addEventListener('click', () => fileInput.click());
+    dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+    dropZone.addEventListener('drop', e => {
+      e.preventDefault();
+      dropZone.classList.remove('dragover');
+      const file = e.dataTransfer.files[0];
+      if (file) uploadPdf(file);
+    });
+    fileInput.addEventListener('change', () => { if (fileInput.files[0]) uploadPdf(fileInput.files[0]); });
+
+    document.getElementById('pdf-paste-notes').addEventListener('click', () => pasteExtractedTo('notes'));
+    document.getElementById('pdf-paste-qa')   .addEventListener('click', () => pasteExtractedTo('qa'));
+    document.getElementById('pdf-paste-mcq')  .addEventListener('click', () => pasteExtractedTo('mcq'));
+    document.getElementById('pdf-clear').addEventListener('click', () => {
+      result.style.display = 'none';
+      dropZone.style.display = 'flex';
+      extracted.value = '';
+      fileInput.value = '';
+    });
+
+    async function uploadPdf(file) {
+      if (!file.name.toLowerCase().endsWith('.pdf')) {
+        alert('Please select a PDF file.'); return;
+      }
+      dropZone.style.display = 'none';
+      result.style.display = 'none';
+      progress.style.display = 'flex';
+      document.getElementById('pdf-progress-text').textContent = `Extracting "${file.name}"…`;
+
+      const formData = new FormData();
+      formData.append('pdf', file);
+
+      try {
+        const res = await fetch(API_BASE + '/api/admin/upload-pdf', { method: 'POST', body: formData });
+        if (!res.ok) { const e = await res.json(); throw new Error(e.error || res.status); }
+        const data = await res.json();
+        extracted.value = data.text;
+        document.getElementById('pdf-result-meta').textContent = `${file.name} · ${data.pages} page${data.pages !== 1 ? 's' : ''} · ${data.text.length.toLocaleString()} characters extracted`;
+        progress.style.display = 'none';
+        result.style.display = 'block';
+      } catch (err) {
+        progress.style.display = 'none';
+        dropZone.style.display = 'flex';
+        alert('PDF extraction failed: ' + err.message);
+      }
+      fileInput.value = '';
+    }
+
+    function pasteExtractedTo(type) {
+      const text = extracted.value;
+      if (!text) { alert('No extracted text to paste.'); return; }
+
+      // Switch to that editor tab
+      const btn = document.querySelector(`.editor-tab-btn[data-editor-tab="${type}"]`);
+      if (btn) btn.click();
+
+      const ta = document.getElementById(`editor-${type}`);
+      if (!ta.value.trim() || confirm('This will replace the existing content. Continue?')) {
+        ta.value = text;
+        setEditorStatus(`Pasted ${text.length.toLocaleString()} characters from PDF — review and save when ready.`);
+      }
+    }
+  }
+
+  function setEditorStatus(msg) {
+    document.getElementById('editor-save-status').textContent = msg;
+  }
+
+  // ---- HTTP helpers ----
+
+  async function apiPut(path, body) {
+    const res = await fetch(API_BASE + path, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e.error || res.status); }
+    return res.json();
+  }
+
+  async function apiPatch(path, body) {
+    const res = await fetch(API_BASE + path, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e.error || res.status); }
+    return res.json();
+  }
+
+  async function apiDelete(path) {
+    const res = await fetch(API_BASE + path, { method: 'DELETE' });
+    if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e.error || res.status); }
+    return res.json();
+  }
+
+  // ---------------------------------------------------------------
+  // 18. Guide page — renders GUIDE.md inside the app
+  // ---------------------------------------------------------------
+  let guideLoaded = false;
+  async function loadGuidePage() {
+    if (guideLoaded) return;
+    const container = document.getElementById('guide-container');
+    try {
+      const md = await apiGet('/api/guide');
+      container.innerHTML = window.marked ? window.marked.parse(md) : md.replace(/\n/g,'<br>');
+      guideLoaded = true;
+    } catch (err) {
+      container.innerHTML = '<p class="muted">Could not load guide.</p>';
+    }
   }
 
   // ---------------------------------------------------------------

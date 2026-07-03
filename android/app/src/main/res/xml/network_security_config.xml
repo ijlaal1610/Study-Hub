@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Allows cleartext HTTP traffic to:
+    - localhost / 127.0.0.1 (local testing)
+    - 192.168.x.x / 10.x.x.x / 172.16-31.x.x (LAN networks)
+    - Any domain the user manually enters (covered by base-config)
+
+  Android 9+ blocks all cleartext HTTP by default.
+  The NIOS Study Hub server runs HTTP only, so we need these exceptions.
+  If you add HTTPS to your Oracle VM, you can remove this file and
+  set android:networkSecurityConfig in the manifest to the system default.
+-->
+<network-security-config>
+    <!-- Allow HTTP to any host so users can point to their VM or LAN IP -->
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
