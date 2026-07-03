@@ -2,7 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#2D5C4F">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="NIOS Study Hub">
 <title>NIOS Study Hub</title>
 <link rel="stylesheet" href="libs/katex/katex.min.css">
 <link rel="stylesheet" href="https://use.fontawesome.com/releases/v6.5.1/css/all.css" crossorigin="anonymous" onerror="this.remove()">
@@ -22,7 +27,10 @@
   <nav class="topnav">
     <button class="nav-btn active" data-page="dashboard"><i class="fa-solid fa-house"></i> Dashboard</button>
     <button class="nav-btn" data-page="reader"><i class="fa-solid fa-book-open"></i> Notes</button>
+    <button class="nav-btn" data-page="practice"><i class="fa-solid fa-brain"></i> Practice</button>
     <button class="nav-btn" data-page="search"><i class="fa-solid fa-magnifying-glass"></i> Search</button>
+    <button class="nav-btn" data-page="manage"><i class="fa-solid fa-sliders"></i> Manage</button>
+    <button class="nav-btn" data-page="guide"><i class="fa-solid fa-circle-question"></i> Guide</button>
   </nav>
   <div class="theme-switch">
     <button class="theme-btn" data-theme-choice="light" title="Light theme"><i class="fa-solid fa-sun"></i></button>
@@ -156,9 +164,64 @@
       </aside>
 
     </div>
+    <!-- Mobile bottom tab bar for reader (hidden on desktop) -->
+    <nav class="reader-mobile-nav" id="reader-mobile-nav">
+      <button class="rmn-btn active" data-show="left"><i class="fa-solid fa-list"></i><span>Contents</span></button>
+      <button class="rmn-btn" data-show="middle"><i class="fa-solid fa-book-open"></i><span>Notes</span></button>
+      <button class="rmn-btn" data-show="right"><i class="fa-solid fa-brain"></i><span>Recall</span></button>
+    </nav>
+  </section>
+  <section class="page" id="page-practice">
+    <div class="practice-header">
+      <div class="practice-selectors">
+        <select id="practice-subject-select"></select>
+        <select id="practice-lesson-select"></select>
+      </div>
+      <div class="practice-tabs">
+        <button class="practice-tab-btn active" data-practice-tab="flashcards"><i class="fa-solid fa-layer-group"></i> Flashcards</button>
+        <button class="practice-tab-btn" data-practice-tab="quiz"><i class="fa-solid fa-list-check"></i> Quiz (MCQ)</button>
+        <button class="practice-tab-btn" data-practice-tab="qa"><i class="fa-solid fa-comments"></i> Question &amp; Answers</button>
+      </div>
+    </div>
+
+    <!-- Flashcards tab -->
+    <div class="practice-tab-panel active" id="practice-panel-flashcards">
+      <div class="practice-flashcard-stage">
+        <div id="practice-flashcard-wrap" class="practice-flashcard-wrap"></div>
+        <div class="flashcard-nav" id="practice-flashcard-nav" style="display:none;">
+          <button id="practice-flashcard-prev"><i class="fa-solid fa-arrow-left"></i></button>
+          <span id="practice-flashcard-counter">0 / 0</span>
+          <button id="practice-flashcard-next"><i class="fa-solid fa-arrow-right"></i></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quiz tab -->
+    <div class="practice-tab-panel" id="practice-panel-quiz">
+      <div id="quiz-intro" class="quiz-intro">
+        <p class="muted">Select a subject and lesson above, then start the quiz. Each lesson's MCQs are scored, and your best score is saved.</p>
+        <button id="quiz-start-btn"><i class="fa-solid fa-play"></i> Start Quiz</button>
+        <p class="muted small" id="quiz-best-score"></p>
+      </div>
+      <div id="quiz-active" class="quiz-active" style="display:none;">
+        <div class="quiz-progress-bar"><div class="quiz-progress-fg" id="quiz-progress-fg"></div></div>
+        <p class="muted small" id="quiz-progress-label"></p>
+        <div id="quiz-question-wrap"></div>
+      </div>
+      <div id="quiz-results" class="quiz-results" style="display:none;">
+        <h3 id="quiz-score-headline"></h3>
+        <div id="quiz-review-list"></div>
+        <button id="quiz-retake-btn"><i class="fa-solid fa-rotate-right"></i> Retake Quiz</button>
+      </div>
+    </div>
+
+    <!-- Q&A tab -->
+    <div class="practice-tab-panel" id="practice-panel-qa">
+      <div id="practice-qa-wrap" class="practice-qa-wrap"></div>
+    </div>
   </section>
 
-  <!-- ============ PAGE 3: SEARCH ============ -->
+  <!-- ============ PAGE 4: SEARCH ============ -->
   <section class="page" id="page-search">
     <div class="search-box">
       <i class="fa-solid fa-magnifying-glass"></i>
@@ -166,6 +229,133 @@
     </div>
     <p class="muted small" id="search-status"></p>
     <ul class="search-results" id="search-results"></ul>
+  </section>
+
+  <!-- ============ PAGE 5: MANAGE ============ -->
+  <section class="page" id="page-manage">
+    <!-- Mobile breadcrumb bar (hidden on desktop) -->
+    <div class="manage-mobile-bar" id="manage-mobile-bar" style="display:none;">
+      <button class="manage-back-btn" id="manage-back-btn"><i class="fa-solid fa-arrow-left"></i> <span id="manage-back-label">Back</span></button>
+      <span class="manage-mobile-title" id="manage-mobile-title"></span>
+    </div>
+    <div class="manage-layout">
+
+      <!-- LEFT: subject list -->
+      <aside class="manage-col manage-subjects-col">
+        <div class="manage-col-header">
+          <h3>Subjects</h3>
+          <button class="icon-btn" id="new-subject-btn" title="Add subject"><i class="fa-solid fa-plus"></i></button>
+        </div>
+        <ul id="manage-subjects-list" class="manage-list"></ul>
+      </aside>
+
+      <!-- MIDDLE: lessons list for selected subject -->
+      <aside class="manage-col manage-lessons-col" id="manage-lessons-panel">
+        <div class="manage-col-header">
+          <h3 id="manage-lessons-title">Lessons</h3>
+          <button class="icon-btn" id="new-lesson-btn" title="Add lesson"><i class="fa-solid fa-plus"></i></button>
+        </div>
+        <ul id="manage-lessons-list" class="manage-list"></ul>
+        <p class="muted small manage-empty" id="lessons-empty">Select a subject to see its lessons.</p>
+      </aside>
+
+      <!-- RIGHT: content editor for selected lesson -->
+      <section class="manage-col manage-editor-col" id="manage-editor-panel">
+        <div id="manage-editor-placeholder" class="manage-placeholder">
+          <i class="fa-solid fa-book-open-reader"></i>
+          <p>Select a lesson to edit its content</p>
+        </div>
+
+        <div id="manage-editor-body" style="display:none;">
+          <div class="manage-editor-header">
+            <h3 id="manage-editor-title"></h3>
+            <div class="manage-editor-meta">
+              <label class="toggle-label">
+                <input type="checkbox" id="editor-has-qa"> Has Q&amp;A
+              </label>
+              <label class="toggle-label">
+                <input type="checkbox" id="editor-has-mcq"> Has MCQ Quiz
+              </label>
+              <button class="ghost small-btn" id="delete-lesson-btn"><i class="fa-solid fa-trash"></i> Delete lesson</button>
+            </div>
+          </div>
+
+          <!-- PDF Upload -->
+          <div class="pdf-upload-card">
+            <div class="pdf-upload-header">
+              <i class="fa-solid fa-file-pdf"></i>
+              <div>
+                <strong>Upload PDF</strong>
+                <span class="muted small">Extract text from a book chapter or document and paste it into any editor below.</span>
+              </div>
+            </div>
+            <div class="pdf-drop-zone" id="pdf-drop-zone">
+              <i class="fa-solid fa-cloud-arrow-up"></i>
+              <span>Drop a PDF here or <label for="pdf-file-input" class="pdf-browse-label">browse</label></span>
+              <input type="file" id="pdf-file-input" accept=".pdf" style="display:none;">
+            </div>
+            <div id="pdf-progress" style="display:none;">
+              <div class="pdf-spinner"></div>
+              <span id="pdf-progress-text">Extracting text…</span>
+            </div>
+            <div id="pdf-result" style="display:none;">
+              <div class="pdf-result-header">
+                <span id="pdf-result-meta"></span>
+                <div class="pdf-result-actions">
+                  <button id="pdf-paste-notes" title="Paste into Notes editor">→ Notes</button>
+                  <button id="pdf-paste-qa"    title="Paste into Q&A editor">→ Q&amp;A</button>
+                  <button id="pdf-paste-mcq"   title="Paste into MCQ editor">→ MCQ</button>
+                  <button class="ghost" id="pdf-clear">Clear</button>
+                </div>
+              </div>
+              <textarea id="pdf-extracted-text" class="pdf-extracted" rows="8" readonly></textarea>
+            </div>
+          </div>
+
+          <!-- Content tabs -->
+          <div class="editor-tabs">
+            <button class="editor-tab-btn active" data-editor-tab="notes"><i class="fa-solid fa-scroll"></i> Notes</button>
+            <button class="editor-tab-btn" data-editor-tab="qa"><i class="fa-solid fa-comments"></i> Q&amp;A</button>
+            <button class="editor-tab-btn" data-editor-tab="mcq"><i class="fa-solid fa-list-check"></i> MCQ Quiz</button>
+          </div>
+
+          <div class="editor-tab-panel active" id="editor-panel-notes">
+            <div class="editor-toolbar">
+              <span class="muted small">Markdown · Bold terms become flashcards · $math$ for LaTeX</span>
+              <button class="ghost small-btn" id="save-notes-btn"><i class="fa-solid fa-floppy-disk"></i> Save</button>
+            </div>
+            <textarea class="content-editor" id="editor-notes" placeholder="# Lesson Title&#10;&#10;## Section&#10;&#10;Write your notes here in Markdown…"></textarea>
+          </div>
+
+          <div class="editor-tab-panel" id="editor-panel-qa">
+            <div class="editor-toolbar">
+              <span class="muted small">## Q1. Question? &nbsp;·&nbsp; **Answer:** answer text</span>
+              <button class="ghost small-btn" id="save-qa-btn"><i class="fa-solid fa-floppy-disk"></i> Save</button>
+            </div>
+            <textarea class="content-editor" id="editor-qa" placeholder="## Q1. What is …?&#10;&#10;**Answer:** …"></textarea>
+          </div>
+
+          <div class="editor-tab-panel" id="editor-panel-mcq">
+            <div class="editor-toolbar">
+              <span class="muted small">## Q1. Question? &nbsp;·&nbsp; A) … &nbsp;·&nbsp; **Answer:** A &nbsp;·&nbsp; **Explanation:** …</span>
+              <button class="ghost small-btn" id="save-mcq-btn"><i class="fa-solid fa-floppy-disk"></i> Save</button>
+            </div>
+            <textarea class="content-editor" id="editor-mcq" placeholder="## Q1. Question?&#10;A) …&#10;B) …&#10;C) …&#10;D) …&#10;&#10;**Answer:** A&#10;&#10;**Explanation:** …"></textarea>
+          </div>
+
+          <p id="editor-save-status" class="muted small editor-status"></p>
+        </div>
+      </section>
+    </div>
+  </section>
+
+  <!-- ============ PAGE 6: GUIDE ============ -->
+  <section class="page" id="page-guide">
+    <div class="guide-wrap">
+      <div class="guide-container" id="guide-container">
+        <p class="muted">Loading guide…</p>
+      </div>
+    </div>
   </section>
 
 </main>
@@ -178,30 +368,6 @@
   <button data-color="clear" class="swatch clear" title="Remove highlight"><i class="fa-solid fa-eraser"></i></button>
 </div>
 
-<!-- Import modal -->
-<div id="import-modal" class="modal-backdrop" style="display:none;">
-  <div class="modal">
-    <h3>Import Markdown</h3>
-    <label>Subject Key</label>
-    <input type="text" id="import-subject-key" placeholder="e.g. Economics_Class12">
-    <label>Type</label>
-    <select id="import-type">
-      <option value="notes">Notes</option>
-      <option value="qa">Q&amp;A</option>
-    </select>
-    <label>Filename (must end in .md)</label>
-    <input type="text" id="import-filename" placeholder="e.g. Lesson_03_Notes.md">
-    <label>Markdown content</label>
-    <textarea id="import-content" rows="8" placeholder="Paste raw markdown here..."></textarea>
-    <div class="modal-actions">
-      <button class="ghost" id="import-cancel">Cancel</button>
-      <button id="import-submit">Import</button>
-    </div>
-    <p class="muted small" id="import-status"></p>
-  </div>
-</div>
-
-<button id="import-fab" class="fab" title="Import markdown file"><i class="fa-solid fa-file-import"></i></button>
 
 <script src="libs/marked/marked.min.js"></script>
 <script src="libs/katex/katex.min.js"></script>

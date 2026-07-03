@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Brand -->
+    <color name="accent">#2D5C4F</color>
+    <color name="accent_dark">#1F4438</color>
+    <color name="danger">#B33A3A</color>
+    <color name="error">#B33A3A</color>
+
+    <!-- Light theme surfaces (sepia paper) -->
+    <color name="background">#F1E6CD</color>
+    <color name="surface">#FBF4E3</color>
+    <color name="on_background">#2E2417</color>
+    <color name="on_background_muted">#6B5C45</color>
+    <color name="on_surface">#2E2417</color>
+
+    <!-- Dark theme surfaces -->
+    <color name="background_dark">#18140F</color>
+    <color name="surface_dark">#221C15</color>
+    <color name="on_background_dark">#EAE0CB</color>
+    <color name="on_background_muted_dark">#B6A98C</color>
+    <color name="on_surface_dark">#EAE0CB</color>
+
+    <!-- Status bar / system bars -->
+    <color name="status_bar">#2D5C4F</color>
+</resources>
