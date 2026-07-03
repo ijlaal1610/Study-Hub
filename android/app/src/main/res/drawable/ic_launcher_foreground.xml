@@ -5,54 +5,58 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Graduation cap base (mortarboard) -->
-    <!-- Cap top diamond -->
+    <!-- Mortarboard top (diamond/rhombus) -->
     <path
-        android:fillColor="#FBF4E3"
-        android:pathData="M54,22 L88,38 L54,54 L20,38 Z" />
+        android:fillColor="#2D5C4F"
+        android:pathData="M54,20 L90,38 L54,56 L18,38 Z"/>
 
-    <!-- Left tassel hang -->
+    <!-- Cap brim highlight -->
     <path
         android:fillColor="#FBF4E3"
-        android:pathData="M82,40 L82,58 Q82,62 78,62 Q74,62 74,58 L74,40 Z" />
-    <!-- Tassel knot -->
+        android:fillAlpha="0.18"
+        android:pathData="M54,28 L82,41 L54,54 L26,41 Z"/>
+
+    <!-- Left standing board (body under cap) -->
+    <path
+        android:fillColor="#2D5C4F"
+        android:pathData="M34,40 L34,62 L38,64 L38,42 Z"/>
+
+    <!-- Right standing board -->
+    <path
+        android:fillColor="#2D5C4F"
+        android:pathData="M70,40 L70,62 L74,64 L74,42 Z"/>
+
+    <!-- Tassel cord -->
+    <path
+        android:fillColor="#FBF4E3"
+        android:pathData="M82,38 L82,56 Q82,60 78,60 Q74,60 74,56 L74,38 Z"/>
+
+    <!-- Tassel ball -->
     <path
         android:fillColor="#F2D875"
-        android:pathData="M78,62 m-5,0 a5,5 0 1,0 10,0 a5,5 0 1,0 -10,0" />
-    <!-- Tassel strings -->
+        android:pathData="M78,60 m-5,0 a5,5 0 1,0 10,0 a5,5 0 1,0 -10,0"/>
+
+    <!-- Tassel fringe lines -->
     <path
         android:strokeColor="#F2D875"
-        android:strokeWidth="2"
-        android:pathData="M75,67 Q73,75 71,80 M78,67 L78,82 M81,67 Q83,75 85,80"
-        android:fillColor="#00000000" />
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M75,65 Q72,72 70,78 M78,65 L78,79 M81,65 Q84,72 86,78"/>
 
-    <!-- Cap underside / brim shadow -->
+    <!-- Book 1 (bottom, widest) — rounded rect via path -->
     <path
         android:fillColor="#2D5C4F"
-        android:pathData="M54,50 L88,34 L88,42 Q88,52 54,60 Q20,52 20,42 L20,34 Z"
-        android:fillAlpha="0.35"/>
+        android:pathData="M32,69 Q32,66 35,66 L73,66 Q76,66 76,69 L76,72 Q76,75 73,75 L35,75 Q32,75 32,72 Z"/>
 
-    <!-- Book stack below cap -->
-    <rect
-        android:fillColor="#2D5C4F"
-        android:left="32"
-        android:top="66"
-        android:right="76"
-        android:bottom="73"
-        android:rx="3"/>
-    <rect
+    <!-- Book 2 (middle) -->
+    <path
         android:fillColor="#3A7A65"
-        android:left="34"
-        android:top="74"
-        android:right="74"
-        android:bottom="80"
-        android:rx="3"/>
-    <rect
+        android:pathData="M34,76 Q34,73 37,73 L71,73 Q74,73 74,76 L74,79 Q74,82 71,82 L37,82 Q34,82 34,79 Z"/>
+
+    <!-- Book 3 (top, narrowest) -->
+    <path
         android:fillColor="#2D5C4F"
-        android:left="36"
-        android:top="81"
-        android:right="72"
-        android:bottom="87"
-        android:rx="3"/>
+        android:pathData="M36,83 Q36,80 39,80 L69,80 Q72,80 72,83 L72,86 Q72,89 69,89 L39,89 Q36,89 36,86 Z"/>
 
 </vector>
