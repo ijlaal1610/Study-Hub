@@ -42,14 +42,14 @@
         android:padding="16dp"
         android:layout_marginBottom="8dp"
         android:layout_marginEnd="4dp"
-        android:gravity="center_horizontal"
-        android:gap="10dp">
+        android:gravity="center_horizontal">
 
         <!-- Reload -->
         <com.google.android.material.floatingactionbutton.FloatingActionButton
             android:id="@+id/btnReload"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_marginBottom="10dp"
             android:contentDescription="Reload"
             android:src="@drawable/ic_reload"
             app:fabSize="mini"
