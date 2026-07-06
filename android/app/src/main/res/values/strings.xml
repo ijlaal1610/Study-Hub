@@ -1,8 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">NIOS Study Hub</string>
-    <string name="connect">Connect</string>
-    <string name="server_url_hint">http://192.168.1.100:7000</string>
-    <string name="reload">Reload page</string>
-    <string name="settings">Change server URL</string>
 </resources>

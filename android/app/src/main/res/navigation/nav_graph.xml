@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<navigation xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/nav_graph"
+    app:startDestination="@id/dashboardFragment">
+
+    <!-- ── Dashboard ──────────────────────────────────────────── -->
+    <fragment
+        android:id="@+id/dashboardFragment"
+        android:name="com.nios.studyhub.ui.dashboard.DashboardFragment"
+        android:label="Dashboard"
+        tools:layout="@layout/fragment_dashboard">
+        <action
+            android:id="@+id/action_dashboard_to_notesList"
+            app:destination="@id/notesListFragment" />
+    </fragment>
+
+    <!-- ── Notes list ─────────────────────────────────────────── -->
+    <fragment
+        android:id="@+id/notesListFragment"
+        android:name="com.nios.studyhub.ui.notes.NotesListFragment"
+        android:label="Notes"
+        tools:layout="@layout/fragment_notes_list">
+        <argument
+            android:name="subjectId"
+            app:argType="integer"
+            android:defaultValue="-1" />
+        <action
+            android:id="@+id/action_notesList_to_reader"
+            app:destination="@id/notesReaderFragment" />
+    </fragment>
+
+    <!-- ── Notes reader ───────────────────────────────────────── -->
+    <fragment
+        android:id="@+id/notesReaderFragment"
+        android:name="com.nios.studyhub.ui.notes.NotesReaderFragment"
+        android:label="Notes Reader"
+        tools:layout="@layout/fragment_notes_reader">
+        <argument android:name="subjectKey"   app:argType="string" />
+        <argument android:name="subjectName"  app:argType="string" />
+        <argument android:name="lessonId"     app:argType="integer" />
+        <argument android:name="lessonNumber" app:argType="integer" />
+        <argument android:name="lessonName"   app:argType="string" />
+        <argument android:name="noteFile"     app:argType="string" />
+        <argument android:name="hasQA"        app:argType="boolean" android:defaultValue="false" />
+        <argument android:name="hasMCQ"       app:argType="boolean" android:defaultValue="false" />
+        <action
+            android:id="@+id/action_reader_to_practice"
+            app:destination="@id/practiceFragment" />
+    </fragment>
+
+    <!-- ── Practice (standalone tab entry) ───────────────────── -->
+    <fragment
+        android:id="@+id/practiceTabFragment"
+        android:name="com.nios.studyhub.ui.practice.PracticeTabFragment"
+        android:label="Practice"
+        tools:layout="@layout/fragment_practice_tab">
+        <action
+            android:id="@+id/action_practiceTab_to_practice"
+            app:destination="@id/practiceFragment" />
+    </fragment>
+
+    <!-- ── Practice (ViewPager host, reached from reader or tab) -->
+    <fragment
+        android:id="@+id/practiceFragment"
+        android:name="com.nios.studyhub.ui.practice.PracticeFragment"
+        android:label="Practice"
+        tools:layout="@layout/fragment_practice">
+        <argument android:name="subjectKey"   app:argType="string" />
+        <argument android:name="subjectName"  app:argType="string" />
+        <argument android:name="lessonId"     app:argType="integer" />
+        <argument android:name="lessonNumber" app:argType="integer" />
+        <argument android:name="lessonName"   app:argType="string" />
+        <argument android:name="noteFile"     app:argType="string" />
+        <argument android:name="hasQA"        app:argType="boolean" android:defaultValue="false" />
+        <argument android:name="hasMCQ"       app:argType="boolean" android:defaultValue="false" />
+    </fragment>
+
+    <!-- ── Search ─────────────────────────────────────────────── -->
+    <fragment
+        android:id="@+id/searchFragment"
+        android:name="com.nios.studyhub.ui.search.SearchFragment"
+        android:label="Search"
+        tools:layout="@layout/fragment_search" />
+
+</navigation>
