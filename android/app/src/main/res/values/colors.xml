@@ -3,10 +3,17 @@
     <!-- Brand -->
     <color name="accent">#2D5C4F</color>
     <color name="accent_dark">#1F4438</color>
+    <color name="accent_soft">#E1EFE9</color>
     <color name="danger">#B33A3A</color>
     <color name="error">#B33A3A</color>
+    <color name="margin_rule">#B33A3A</color>
+    <color name="border">#DCC9A0</color>
 
-    <!-- Light theme surfaces (sepia paper) -->
+    <!-- Quiz feedback -->
+    <color name="correct_bg">#D6EFE0</color>
+    <color name="wrong_bg">#FAD7D7</color>
+
+    <!-- Light / sepia surfaces -->
     <color name="background">#F1E6CD</color>
     <color name="surface">#FBF4E3</color>
     <color name="on_background">#2E2417</color>
@@ -16,10 +23,11 @@
     <!-- Dark theme surfaces -->
     <color name="background_dark">#18140F</color>
     <color name="surface_dark">#221C15</color>
+    <color name="accent_soft_dark">#233029</color>
     <color name="on_background_dark">#EAE0CB</color>
     <color name="on_background_muted_dark">#B6A98C</color>
     <color name="on_surface_dark">#EAE0CB</color>
-
-    <!-- Status bar / system bars -->
-    <color name="status_bar">#2D5C4F</color>
+    <color name="border_dark">#3A311F</color>
+    <color name="correct_bg_dark">#1E3D2A</color>
+    <color name="wrong_bg_dark">#3D1E1E</color>
 </resources>
