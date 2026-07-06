@@ -6,7 +6,7 @@
     - Any domain the user manually enters (covered by base-config)
 
   Android 9+ blocks all cleartext HTTP by default.
-  The NIOS Study Hub server runs HTTP only, so we need these exceptions.
+  The Study Hub server runs HTTP only, so we need these exceptions.
   If you add HTTPS to your Oracle VM, you can remove this file and
   set android:networkSecurityConfig in the manifest to the system default.
 -->
