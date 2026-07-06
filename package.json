@@ -1,7 +1,7 @@
 {
-  "name": "nios-study-hub",
+  "name": "study-hub",
   "version": "2.0.0",
-  "description": "Distraction-free local-first study assistant for NIOS Class 12",
+  "description": "Distraction-free local-first study assistant for Class 12 students",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
