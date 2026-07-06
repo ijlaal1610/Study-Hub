@@ -14,6 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,500;8..60,600;8..60,700&family=Karla:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" onerror="this.remove()">
+<link rel="manifest" href="/manifest.webmanifest">
 <link rel="stylesheet" href="style.css">
 </head>
 <body data-theme="sepia">
@@ -130,8 +131,14 @@
       <!-- MIDDLE: NOTES VIEWER -->
       <section class="reader-col reader-middle">
         <div class="reader-middle-header">
-          <h2 id="reader-lesson-title">Select a lesson</h2>
-          <button id="mark-complete-btn" class="ghost"><i class="fa-regular fa-circle-check"></i> Mark complete</button>
+          <div class="reader-middle-title-wrap">
+            <h2 id="reader-lesson-title">Select a lesson</h2>
+            <span id="download-status" class="muted small">Not downloaded for offline use</span>
+          </div>
+          <div class="reader-middle-actions">
+            <button id="download-lesson-btn" class="ghost"><i class="fa-solid fa-download"></i> Download</button>
+            <button id="mark-complete-btn" class="ghost"><i class="fa-regular fa-circle-check"></i> Mark complete</button>
+          </div>
         </div>
         <div class="notes-viewer" id="notes-viewer">
           <p class="muted">Choose a subject and lesson from the left panel to begin reading.</p>

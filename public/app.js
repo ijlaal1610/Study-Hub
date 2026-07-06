@@ -34,6 +34,182 @@
     return res.json();
   }
 
+  const CACHE_DB_NAME = 'study-hub-offline-cache';
+  const CACHE_DB_VERSION = 1;
+  const CACHE_STORE_NAME = 'lessonContent';
+
+  let cacheDbPromise = null;
+  function openOfflineCacheDb() {
+    if (cacheDbPromise) return cacheDbPromise;
+    cacheDbPromise = new Promise((resolve, reject) => {
+      if (!window.indexedDB) return reject(new Error('IndexedDB is not supported in this browser'));
+      const req = window.indexedDB.open(CACHE_DB_NAME, CACHE_DB_VERSION);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(CACHE_STORE_NAME)) {
+          const store = db.createObjectStore(CACHE_STORE_NAME, { keyPath: 'id' });
+          store.createIndex('byLesson', 'lessonId', { unique: false });
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    }).catch((err) => {
+      console.warn('[offline cache] IndexedDB unavailable:', err && err.message);
+      cacheDbPromise = null;
+      return null;
+    });
+    return cacheDbPromise;
+  }
+
+  function lessonCacheId(subjectKey, lessonNumber, type) {
+    return `${subjectKey}:${lessonNumber}:${type}`;
+  }
+
+  async function cachePut(subjectKey, lessonNumber, type, content) {
+    const db = await openOfflineCacheDb();
+    if (!db) return;
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(CACHE_STORE_NAME, 'readwrite');
+      const store = tx.objectStore(CACHE_STORE_NAME);
+      const req = store.put({
+        id: lessonCacheId(subjectKey, lessonNumber, type),
+        subjectKey,
+        lessonId: `${subjectKey}:${lessonNumber}`,
+        lessonNumber,
+        type,
+        content,
+        updatedAt: new Date().toISOString()
+      });
+      req.onsuccess = () => resolve();
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function cacheGet(subjectKey, lessonNumber, type) {
+    const db = await openOfflineCacheDb();
+    if (!db) return null;
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(CACHE_STORE_NAME, 'readonly');
+      const store = tx.objectStore(CACHE_STORE_NAME);
+      const req = store.get(lessonCacheId(subjectKey, lessonNumber, type));
+      req.onsuccess = () => resolve(req.result ? req.result.content : null);
+      req.onerror = () => reject(req.error);
+    }).catch(() => null);
+  }
+
+  async function getCachedContentInfo(subjectKey, lessonNumber) {
+    const has = { notes: false, qa: false, mcq: false };
+    const db = await openOfflineCacheDb();
+    if (!db) return has;
+    for (const type of ['notes', 'qa', 'mcq']) {
+      has[type] = !!(await cacheGet(subjectKey, lessonNumber, type));
+    }
+    return has;
+  }
+
+  async function getLessonContent(type, subjectKey, lesson, options = {}) {
+    const { cacheFirst = false, cacheIfFetched = true } = options;
+    const filename = type === 'notes'
+      ? lesson.noteFile
+      : lesson.noteFile.replace(/_Notes\.md$/i, `_${type.toUpperCase()}.md`).replace(/Notes\.md$/i, `${type.toUpperCase()}.md`);
+
+    const cached = await cacheGet(subjectKey, lesson.number, type);
+    if (cacheFirst && cached !== null) {
+      return cached;
+    }
+
+    const url = `/api/${type}/${encodeURIComponent(subjectKey)}/${encodeURIComponent(filename)}`;
+    if (!navigator.onLine && cached !== null) {
+      return cached;
+    }
+    if (!navigator.onLine) {
+      throw new Error('Offline and content is not cached');
+    }
+
+    try {
+      const raw = await apiGet(url);
+      if (cacheIfFetched && typeof raw === 'string' && raw.trim()) {
+        await cachePut(subjectKey, lesson.number, type, raw);
+      }
+      return raw;
+    } catch (err) {
+      if (cached !== null) return cached;
+      throw err;
+    }
+  }
+
+  async function updateDownloadButtonState() {
+    const btn = document.getElementById('download-lesson-btn');
+    const status = document.getElementById('download-status');
+    if (!btn || !status) return;
+
+    if (!state.currentSubjectKey || !state.currentLesson) {
+      btn.disabled = true;
+      status.textContent = navigator.onLine ? 'Select a lesson to download' : 'Offline — select a cached lesson';
+      return;
+    }
+
+    const cacheInfo = await getCachedContentInfo(state.currentSubjectKey, state.currentLesson.number);
+    const hasAny = cacheInfo.notes || cacheInfo.qa || cacheInfo.mcq;
+    const canDownload = navigator.onLine;
+    btn.disabled = !canDownload;
+    btn.innerHTML = hasAny
+      ? '<i class="fa-solid fa-sync"></i> Update cache'
+      : '<i class="fa-solid fa-download"></i> Download';
+    status.textContent = canDownload
+      ? hasAny
+        ? 'Offline content available for this lesson'
+        : 'Not downloaded for offline use'
+      : hasAny
+        ? 'Offline content available for this lesson'
+        : 'Offline — lesson not cached';
+  }
+
+  async function downloadCurrentLesson() {
+    if (!state.currentSubjectKey || !state.currentLesson) return;
+    const status = document.getElementById('download-status');
+    const btn = document.getElementById('download-lesson-btn');
+    if (!status || !btn) return;
+
+    try {
+      btn.disabled = true;
+      status.textContent = 'Downloading offline content…';
+
+      const subjectKey = state.currentSubjectKey;
+      const lesson = state.currentLesson;
+      const notes = await apiGet(`/api/notes/${encodeURIComponent(subjectKey)}/${encodeURIComponent(lesson.noteFile)}`);
+      await cachePut(subjectKey, lesson.number, 'notes', notes);
+
+      for (const type of ['qa', 'mcq']) {
+        try {
+          const filename = lesson.noteFile.replace(/_Notes\.md$/i, `_${type.toUpperCase()}.md`).replace(/Notes\.md$/i, `${type.toUpperCase()}.md`);
+          const raw = await apiGet(`/api/${type}/${encodeURIComponent(subjectKey)}/${encodeURIComponent(filename)}`);
+          if (typeof raw === 'string' && raw.trim()) {
+            await cachePut(subjectKey, lesson.number, type, raw);
+          }
+        } catch (err) {
+          // Not all lessons contain QA or MCQ; ignore fetch failures for these.
+        }
+      }
+
+      status.textContent = 'Lesson cached for offline use';
+    } catch (err) {
+      status.textContent = `Download failed: ${err.message}`;
+    } finally {
+      updateDownloadButtonState();
+    }
+  }
+
+  async function registerServiceWorker() {
+    if (!('serviceWorker' in navigator)) return;
+    try {
+      await navigator.serviceWorker.register('/sw.js');
+      console.log('Service worker registered');
+    } catch (err) {
+      console.warn('Service worker registration failed:', err);
+    }
+  }
+
   // ---------------------------------------------------------------
   // 1. App state
   // ---------------------------------------------------------------
@@ -83,6 +259,10 @@
     bindManage();
     bindPractice();
 
+    window.addEventListener('online', updateDownloadButtonState);
+    window.addEventListener('offline', updateDownloadButtonState);
+    registerServiceWorker();
+
     try {
       const [subjects, progress] = await Promise.all([
         apiGet('/api/subjects'),
@@ -101,6 +281,7 @@
     populateReaderSelectors();
     populatePracticeSelectors();
     applySavedTheme();
+    updateDownloadButtonState();
   }
 
   function normalizeProgress(p) {
@@ -323,6 +504,10 @@
 
   function bindReaderControls() {
     document.getElementById('mark-complete-btn').addEventListener('click', toggleLessonComplete);
+    const downloadBtn = document.getElementById('download-lesson-btn');
+    if (downloadBtn) {
+      downloadBtn.addEventListener('click', downloadCurrentLesson);
+    }
   }
 
   // ---------------------------------------------------------------
@@ -346,17 +531,19 @@
     viewer.innerHTML = '<p class="muted">Loading notes…</p>';
 
     try {
-      const raw = await apiGet(`/api/notes/${encodeURIComponent(subjectKey)}/${encodeURIComponent(lesson.noteFile)}`);
+      const raw = await getLessonContent('notes', subjectKey, lesson, { cacheFirst: true });
       state.currentNotesRaw = raw;
       renderNotes(raw);
       renderToc();
       renderHighlights();
       renderFlashcards(raw);
       updateMarkCompleteButton();
+      updateDownloadButtonState();
       setReaderMobilePanel('middle'); // always land on notes after loading
     } catch (err) {
       viewer.innerHTML = `<p class="muted">Could not load notes for this lesson (${escapeHtml(err.message)}).</p>`;
       state.currentNotesRaw = '';
+      updateDownloadButtonState();
     }
 
     if (lesson.hasQA) {
@@ -774,7 +961,8 @@
 
     const qaFilename = lesson.noteFile.replace(/Notes\.md$/i, 'QA.md').replace(/_Notes\.md$/i, '_QA.md');
     try {
-      const raw = await apiGet(`/api/qa/${encodeURIComponent(subjectKey)}/${encodeURIComponent(qaFilename)}`);
+      const raw = await getLessonContent('qa', subjectKey, lesson, { cacheFirst: true });
+      if (!raw || !raw.trim()) throw new Error('No QA content');
       renderQA(raw, containerId);
     } catch (err) {
       wrap.innerHTML = '<p class="muted small">No Q&amp;A available for this lesson.</p>';
@@ -917,7 +1105,7 @@
     // Flashcards — derived from the lesson's notes markdown.
     document.getElementById('practice-flashcard-wrap').innerHTML = '<p class="muted small">Loading…</p>';
     try {
-      const raw = await apiGet(`/api/notes/${encodeURIComponent(subjectKey)}/${encodeURIComponent(lesson.noteFile)}`);
+      const raw = await getLessonContent('notes', subjectKey, lesson, { cacheFirst: true });
       state.practiceFlashcards = extractFlashcards(raw);
     } catch (err) {
       state.practiceFlashcards = [];
@@ -1020,7 +1208,7 @@
     document.getElementById('quiz-question-wrap').innerHTML = '<p class="muted small">Loading questions…</p>';
 
     try {
-      const raw = await apiGet(`/api/mcq/${encodeURIComponent(subjectKey)}/${encodeURIComponent(mcqFilename)}`);
+      const raw = await getLessonContent('mcq', subjectKey, lesson, { cacheFirst: true });
       state.quiz.questions = parseMCQMarkdown(raw);
     } catch (err) {
       state.quiz.questions = [];
