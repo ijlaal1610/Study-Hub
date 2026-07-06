@@ -200,7 +200,9 @@ input, select, textarea {
   flex: 1;
   display: flex;
   flex-direction: column;
-  min-height: 0;
+  min-height: calc(100vh - 72px);
+  width: 100%;
+  overflow: hidden;
 }
 
 .page {
@@ -208,11 +210,15 @@ input, select, textarea {
   padding: 24px;
   flex: 1;
   min-height: 0;
+  overflow: hidden;
+  position: relative;
 }
 
 .page.active {
   display: flex;
   flex-direction: column;
+  min-height: 0;
+  width: 100%;
 }
 
 .section-title {
@@ -1127,10 +1133,11 @@ mark.user-highlight.pink { background: var(--highlight-pink); }
   }
   .subjects-overview-card { grid-column: span 2; }
 
-  /* Reader: hide right panel, show left + middle */
-  .reader-layout { grid-template-columns: 240px 1fr; gap: 10px; }
-  .reader-right  { display: none; }
-  .reader-mobile-nav { display: none; } /* still off on tablet */
+  /* Reader: keep three columns on tablet; hide mobile nav until mobile-only widths */
+  .reader-layout { grid-template-columns: 220px 1fr 260px; gap: 10px; }
+  .reader-right  { display: flex; }
+  .reader-right.mobile-active { display: flex; }
+  .reader-mobile-nav { display: none; }
 
   /* Practice */
   .practice-header { gap: 10px; }
@@ -1196,7 +1203,8 @@ mark.user-highlight.pink { background: var(--highlight-pink); }
   /* ---- Notes Reader — full-screen single-panel with bottom tabs ---- */
   .reader-layout {
     display: block;
-    height: calc(100vh - 100px); /* viewport minus topbar */
+    height: calc(100vh - 112px); /* viewport minus topbar + nav bar */
+    max-height: calc(100vh - 112px);
     position: relative;
   }
 
@@ -1205,24 +1213,26 @@ mark.user-highlight.pink { background: var(--highlight-pink); }
     position: absolute;
     inset: 0;
     bottom: 56px; /* leave room for mobile nav */
+    width: 100%;
     border-radius: 0;
     border: none;
     border-bottom: 1px solid var(--border);
     display: none;
+    flex-direction: column;
   }
   .reader-col.mobile-active { display: flex; }
 
   /* Bottom tab bar */
   .reader-mobile-nav {
     display: flex !important;
-    position: absolute;
+    position: fixed;
     bottom: 0;
     left: 0;
     right: 0;
     height: 56px;
     background: var(--bg-elevated);
     border-top: 1px solid var(--border);
-    z-index: 20;
+    z-index: 120;
   }
   .rmn-btn {
     flex: 1;
@@ -1249,7 +1259,10 @@ mark.user-highlight.pink { background: var(--highlight-pink); }
 
   /* Left sidebar adjustments inside single-panel mode */
   .reader-left-header { flex-direction: column; gap: 6px; padding: 10px; }
-  .reader-left-header select { font-size: 16px; } /* prevent iOS zoom */
+  .reader-left-header select {
+    font-size: 16px;
+    width: 100%;
+  }
   .left-tab-btn { font-size: 0.68rem; padding: 8px 4px; }
   .left-tab-panel { padding: 10px; }
 
