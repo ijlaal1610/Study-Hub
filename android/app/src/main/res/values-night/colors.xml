@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="background">#18140F</color>
+    <color name="surface">#221C15</color>
+    <color name="accent_soft">#233029</color>
+    <color name="on_background">#EAE0CB</color>
+    <color name="on_background_muted">#B6A98C</color>
+    <color name="on_surface">#EAE0CB</color>
+    <color name="border">#3A311F</color>
+    <color name="correct_bg">#1E3D2A</color>
+    <color name="wrong_bg">#3D1E1E</color>
+    <color name="margin_rule">#C9605C</color>
+</resources>

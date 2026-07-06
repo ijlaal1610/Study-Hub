@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/dashboardFragment"
+        android:icon="@drawable/ic_nav_dashboard"
+        android:title="Dashboard" />
+    <item
+        android:id="@+id/notesListFragment"
+        android:icon="@drawable/ic_nav_notes"
+        android:title="Notes" />
+    <item
+        android:id="@+id/practiceTabFragment"
+        android:icon="@drawable/ic_nav_practice"
+        android:title="Practice" />
+    <item
+        android:id="@+id/searchFragment"
+        android:icon="@drawable/ic_nav_search"
+        android:title="Search" />
+</menu>
