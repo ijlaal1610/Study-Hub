@@ -93,33 +93,33 @@
     <ScrollView
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1">
+        android:layout_weight="1"
+        android:fillViewport="true">
 
-        <LinearLayout
+        <FrameLayout
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal">
+            android:layout_height="match_parent"
+            android:padding="16dp">
 
-            <!-- Red margin rule -->
             <View
                 android:layout_width="2dp"
                 android:layout_height="match_parent"
+                android:layout_gravity="start"
                 android:background="@color/margin_rule"
-                android:layout_marginStart="40dp"
                 android:layout_marginTop="16dp"
-                android:layout_marginBottom="16dp"/>
+                android:layout_marginBottom="16dp" />
 
             <TextView
                 android:id="@+id/tvNotes"
-                android:layout_width="0dp"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
+                android:layout_marginStart="40dp"
                 android:padding="16dp"
                 android:lineSpacingMultiplier="1.6"
                 android:textSize="15sp"
                 android:textColor="@color/on_background"
                 android:selectable="true"
-                android:visibility="gone"/>
-        </LinearLayout>
+                android:visibility="gone" />
+        </FrameLayout>
     </ScrollView>
 </LinearLayout>
