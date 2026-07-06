@@ -1233,26 +1233,33 @@ mark.user-highlight.pink { background: var(--highlight-pink); }
   .subjects-grid { grid-template-columns: 1fr; gap: 10px; }
 
   /* ---- Notes Reader — full-screen single-panel with bottom tabs ---- */
-  .reader-layout {
-    display: block;
-    height: calc(100vh - 112px); /* viewport minus topbar + nav bar */
-    max-height: calc(100vh - 112px);
+  #page-reader {
     position: relative;
+    min-height: 0;
+  }
+  .reader-layout {
+    position: absolute;
+    inset: 0 0 56px;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
   }
 
-  /* All three columns fill same space; only the active one is shown */
+  /* All three columns stack; only the active one is shown */
   .reader-col {
     position: absolute;
     inset: 0;
-    bottom: 56px; /* leave room for mobile nav */
     width: 100%;
     border-radius: 0;
     border: none;
     border-bottom: 1px solid var(--border);
     display: none;
     flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
   }
   .reader-col.mobile-active { display: flex; }
+  .reader-col > * { min-height: 0; }
 
   /* Bottom tab bar */
   .reader-mobile-nav {
@@ -1297,6 +1304,11 @@ mark.user-highlight.pink { background: var(--highlight-pink); }
   }
   .left-tab-btn { font-size: 0.68rem; padding: 8px 4px; }
   .left-tab-panel { padding: 10px; }
+  .reader-left, .reader-middle, .reader-right { overflow: hidden; }
+  .reader-left, .reader-middle, .reader-right { min-height: 0; }
+  .reader-left .left-tab-panel, .reader-right .right-tab-panel, .reader-middle .notes-viewer {
+    overflow-y: auto;
+  }
 
   /* Middle notes */
   .reader-middle-header { padding: 10px 14px; flex-wrap: wrap; gap: 8px; }
