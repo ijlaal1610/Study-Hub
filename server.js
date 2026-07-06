@@ -450,7 +450,7 @@ async function boot() {
   migrate(SQL);
 
   app.listen(PORT, () => {
-    console.log(`NIOS Study Hub running at http://localhost:${PORT}`);
+    console.log(`Study Hub running at http://localhost:${PORT}`);
   });
 }
 

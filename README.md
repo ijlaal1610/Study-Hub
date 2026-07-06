@@ -1,6 +1,6 @@
-# NIOS Study Hub
+# Study Hub
 
-A distraction-free, local-first study assistant for NIOS Class 12 students — textbook notes, active-recall self-testing, and board-marks weightage planning, with no logins, ads, wellness nags, or timers.
+A distraction-free, local-first study assistant for Class 12 students — textbook notes, active-recall self-testing, and board-marks weightage planning, with no logins, ads, wellness nags, or timers.
 
 ## Quick start
 

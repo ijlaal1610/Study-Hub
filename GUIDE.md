@@ -1,4 +1,4 @@
-# NIOS Study Hub — Complete Guide
+# Study Hub — Complete Guide
 
 This is the one document you need. It covers the database setup, the Manage page, PDF uploading, every Markdown format the app understands, and how each screen uses what you write.
 
