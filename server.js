@@ -1,6 +1,6 @@
 /**
  * NIOS Study Hub — Backend Server v2
- * SQLite via sql.js (pure-JS, no native compile needed) + Express.
+ * SQLite via better-sqlite3 (native driver) + Express.
  * Structured for future REST API consumption by Android / iOS clients.
  *
  * DB is persisted as a single binary file: data/study_hub.db
@@ -13,7 +13,7 @@
 const express  = require('express');
 const multer   = require('multer');
 const pdfParse = require('pdf-parse');
-const initSqlJs = require('sql.js');
+const Database = require('better-sqlite3');
 const fs   = require('fs');
 const path = require('path');
 
@@ -43,8 +43,33 @@ const upload = multer({
   limits: { fileSize: 50 * 1024 * 1024 } // 50 MB
 });
 
+const ADMIN_API_KEY = process.env.ADMIN_API_KEY || null;
+const ADMIN_USER = process.env.ADMIN_USER || null;
+const ADMIN_PASS = process.env.ADMIN_PASS || null;
+
+function adminAuth(req, res, next) {
+  if (!ADMIN_API_KEY && !(ADMIN_USER && ADMIN_PASS)) {
+    return res.status(500).json({ error: 'Admin authentication is not configured' });
+  }
+
+  const authHeader = String(req.headers.authorization || '').trim();
+  const apiKeyHeader = String(req.headers['x-api-key'] || '').trim();
+  let token = '';
+
+  if (apiKeyHeader) token = apiKeyHeader;
+  else if (authHeader.toLowerCase().startsWith('bearer ')) token = authHeader.slice(7).trim();
+  else if (authHeader.toLowerCase().startsWith('basic ') && ADMIN_USER && ADMIN_PASS) {
+    const credentials = Buffer.from(authHeader.slice(6).trim(), 'base64').toString('utf8');
+    const [user, pass] = credentials.split(':');
+    if (user === ADMIN_USER && pass === ADMIN_PASS) return next();
+  }
+
+  if (token && ADMIN_API_KEY && token === ADMIN_API_KEY) return next();
+  return res.status(401).json({ error: 'Unauthorized' });
+}
+
 // ------------------------------------------------------------------ DB bootstrap
-let db; // will be set after initSqlJs resolves
+let db;
 
 const SCHEMA = `
 PRAGMA journal_mode = WAL;
@@ -84,65 +109,52 @@ CREATE TABLE IF NOT EXISTS progress (
 `;
 
 // Migrate legacy file-based data into the DB (runs once on first boot).
-function migrate(SQL) {
-  // Only migrate if the subjects table is empty.
-  const count = db.exec('SELECT COUNT(*) AS n FROM subjects')[0];
-  if (count && count.values[0][0] > 0) return;
+function migrate() {
+  const countRow = db.prepare('SELECT COUNT(*) AS n FROM subjects').get();
+  if (countRow && countRow.n > 0) return;
 
   console.log('[migrate] First boot — importing existing Markdown files into DB…');
 
   let subjects = [];
   try { subjects = JSON.parse(fs.readFileSync(SUBJECTS_FILE, 'utf-8')); } catch (_) {}
 
-  const insertSubject = db.prepare(
-    'INSERT OR IGNORE INTO subjects (name, key) VALUES (?, ?)'
-  );
-  const insertLesson = db.prepare(
-    'INSERT OR IGNORE INTO lessons (subject_id, number, name, has_qa, has_mcq) VALUES (?, ?, ?, ?, ?)'
-  );
-  const insertContent = db.prepare(
-    'INSERT OR REPLACE INTO lesson_content (lesson_id, type, content) VALUES (?, ?, ?)'
-  );
+  const insertSubject = db.prepare('INSERT OR IGNORE INTO subjects (name, key) VALUES (?, ?)');
+  const insertLesson = db.prepare('INSERT OR IGNORE INTO lessons (subject_id, number, name, has_qa, has_mcq) VALUES (?, ?, ?, ?, ?)');
+  const insertContent = db.prepare('INSERT OR REPLACE INTO lesson_content (lesson_id, type, content) VALUES (?, ?, ?)');
 
   for (const subj of subjects) {
-    insertSubject.run([subj.name, subj.key]);
-    const subjRow = db.exec(`SELECT id FROM subjects WHERE key = '${subj.key.replace(/'/g,"''")}'`);
-    if (!subjRow.length) continue;
-    const subjId = subjRow[0].values[0][0];
+    insertSubject.run(subj.name, subj.key);
+    const subjRow = db.prepare('SELECT id FROM subjects WHERE key = ?').get(subj.key);
+    if (!subjRow) continue;
+    const subjId = subjRow.id;
 
     for (const lesson of (subj.lessons || [])) {
-      insertLesson.run([subjId, lesson.number, lesson.name, lesson.hasQA ? 1 : 0, lesson.hasMCQ ? 1 : 0]);
-      const lesRow = db.exec(
-        `SELECT id FROM lessons WHERE subject_id=${subjId} AND number=${lesson.number}`
-      );
-      if (!lesRow.length) continue;
-      const lesId = lesRow[0].values[0][0];
+      insertLesson.run(subjId, lesson.number, lesson.name, lesson.hasQA ? 1 : 0, lesson.hasMCQ ? 1 : 0);
+      const lesRow = db.prepare('SELECT id FROM lessons WHERE subject_id = ? AND number = ?').get(subjId, lesson.number);
+      if (!lesRow) continue;
+      const lesId = lesRow.id;
 
-      // notes
       const notesPath = path.join(NOTES_DIR, subj.key, lesson.noteFile);
       if (fs.existsSync(notesPath)) {
-        insertContent.run([lesId, 'notes', fs.readFileSync(notesPath, 'utf-8')]);
+        insertContent.run(lesId, 'notes', fs.readFileSync(notesPath, 'utf-8'));
       }
-      // qa
       const qaFile = lesson.noteFile.replace(/_Notes\.md$/i, '_QA.md').replace(/Notes\.md$/i, 'QA.md');
       const qaPath = path.join(QA_DIR, subj.key, qaFile);
       if (fs.existsSync(qaPath)) {
-        insertContent.run([lesId, 'qa', fs.readFileSync(qaPath, 'utf-8')]);
+        insertContent.run(lesId, 'qa', fs.readFileSync(qaPath, 'utf-8'));
       }
-      // mcq
       const mcqFile = lesson.noteFile.replace(/_Notes\.md$/i, '_MCQ.md').replace(/Notes\.md$/i, 'MCQ.md');
       const mcqPath = path.join(MCQ_DIR, subj.key, mcqFile);
       if (fs.existsSync(mcqPath)) {
-        insertContent.run([lesId, 'mcq', fs.readFileSync(mcqPath, 'utf-8')]);
+        insertContent.run(lesId, 'mcq', fs.readFileSync(mcqPath, 'utf-8'));
       }
     }
   }
 
-  // Migrate progress JSON
   try {
     if (fs.existsSync(PROGRESS_FILE)) {
       const prog = fs.readFileSync(PROGRESS_FILE, 'utf-8');
-      db.run("INSERT OR REPLACE INTO progress (key, value) VALUES ('main', ?)", [prog]);
+      db.prepare("INSERT OR REPLACE INTO progress (key, value) VALUES ('main', ?)").run(prog);
     }
   } catch (_) {}
 
@@ -150,27 +162,26 @@ function migrate(SQL) {
   console.log('[migrate] Done.');
 }
 
-// Persist the in-memory sql.js DB back to disk.
+// Native SQLite driver writes to disk automatically with WAL enabled.
 function persistDb() {
-  const data = db.export();
-  fs.writeFileSync(DB_FILE, Buffer.from(data));
+  return;
 }
 
 // ------------------------------------------------------------------ helpers
 
 function subjectsFromDb() {
-  const rows = db.exec(`
+  const rows = db.prepare(`
     SELECT s.id, s.name, s.key,
            l.id AS lesson_id, l.number, l.name AS lesson_name,
            l.has_qa, l.has_mcq
     FROM subjects s
     LEFT JOIN lessons l ON l.subject_id = s.id
     ORDER BY s.id, l.number
-  `);
+  `).all();
   if (!rows.length) return [];
   const subjects = {};
-  for (const row of rows[0].values) {
-    const [sid, sname, skey, lid, lnum, lname, hasQA, hasMCQ] = row;
+  for (const row of rows) {
+    const { id: sid, name: sname, key: skey, lesson_id: lid, number: lnum, lesson_name: lname, has_qa: hasQA, has_mcq: hasMCQ } = row;
     if (!subjects[sid]) subjects[sid] = { id: sid, name: sname, key: skey, lessons: [] };
     if (lid !== null) {
       subjects[sid].lessons.push({
@@ -187,10 +198,10 @@ function subjectsFromDb() {
 }
 
 function getContent(lessonId, type) {
-  const r = db.exec(
-    `SELECT content FROM lesson_content WHERE lesson_id=${Number(lessonId)} AND type='${type}'`
-  );
-  return r.length && r[0].values.length ? r[0].values[0][0] : null;
+  const row = db.prepare(
+    'SELECT content FROM lesson_content WHERE lesson_id = ? AND type = ?'
+  ).get(Number(lessonId), type);
+  return row ? row.content : null;
 }
 
 function upsertContent(lessonId, type, content) {
@@ -204,12 +215,12 @@ function upsertContent(lessonId, type, content) {
 }
 
 function lessonBySubjectKeyAndNumber(subjectKey, number) {
-  const r = db.exec(`
+  const row = db.prepare(`
     SELECT l.id FROM lessons l
     JOIN subjects s ON s.id = l.subject_id
-    WHERE s.key = '${subjectKey.replace(/'/g,"''")}' AND l.number = ${Number(number)}
-  `);
-  return r.length && r[0].values.length ? r[0].values[0][0] : null;
+    WHERE s.key = ? AND l.number = ?
+  `).get(subjectKey, Number(number));
+  return row ? row.id : null;
 }
 
 // Parse lesson number from legacy filename pattern e.g. Lesson_01_Notes.md → 1
@@ -230,8 +241,8 @@ app.get('/api/subjects', (req, res) => {
 // ------------------------------------------------------------------ API: progress
 
 app.get('/api/progress', (req, res) => {
-  const r = db.exec("SELECT value FROM progress WHERE key='main'");
-  const raw = r.length && r[0].values.length ? r[0].values[0][0] : null;
+  const row = db.prepare("SELECT value FROM progress WHERE key='main'").get();
+  const raw = row ? row.value : null;
   const DEFAULT = { completedLessons:{}, examCommencementDate:null,
     dailyStudyGoals:{ targetMinutes:60, completedToday:0, lastUpdated:null },
     annotations:{}, quizScores:{} };
@@ -242,7 +253,7 @@ app.get('/api/progress', (req, res) => {
 app.post('/api/progress', (req, res) => {
   if (!req.body || typeof req.body !== 'object')
     return res.status(400).json({ error: 'Invalid payload' });
-  db.run("INSERT OR REPLACE INTO progress (key,value) VALUES ('main',?)", [JSON.stringify(req.body)]);
+  db.prepare("INSERT OR REPLACE INTO progress (key,value) VALUES ('main',?)").run(JSON.stringify(req.body));
   persistDb();
   res.json({ success: true });
 });
@@ -275,32 +286,30 @@ app.get('/api/search', (req, res) => {
   if (!q) return res.json({ query: q, results: [] });
 
   const lower = q.toLowerCase();
-  const rows = db.exec(`
+  const rows = db.prepare(`
     SELECT s.name AS subject_name, s.key, l.number, l.name AS lesson_name,
            lc.content
     FROM lesson_content lc
     JOIN lessons l ON l.id = lc.lesson_id
     JOIN subjects s ON s.id = l.subject_id
     WHERE lc.type = 'notes'
-  `);
+  `).all();
 
   const results = [];
-  if (rows.length) {
-    for (const row of rows[0].values) {
-      const [subjectName, subjectKey, lessonNum, lessonName, content] = row;
-      const lines = (content || '').split('\n');
-      lines.forEach((line, idx) => {
-        if (line.toLowerCase().includes(lower)) {
-          results.push({
-            subjectKey, subjectName, lessonNum, lessonName,
-            filename: `Lesson_${String(lessonNum).padStart(2,'0')}_Notes.md`,
-            line: idx + 1,
-            preview: line.trim().slice(0, 220)
-          });
-        }
-      });
-      if (results.length >= 200) return;
-    }
+  for (const row of rows) {
+    const { subject_name: subjectName, key: subjectKey, number: lessonNum, lesson_name: lessonName, content } = row;
+    const lines = (content || '').split('\n');
+    lines.forEach((line, idx) => {
+      if (line.toLowerCase().includes(lower)) {
+        results.push({
+          subjectKey, subjectName, lessonNum, lessonName,
+          filename: `Lesson_${String(lessonNum).padStart(2,'0')}_Notes.md`,
+          line: idx + 1,
+          preview: line.trim().slice(0, 220)
+        });
+      }
+    });
+    if (results.length >= 200) break;
   }
   res.json({ query: q, results: results.slice(0, 200) });
 });
@@ -308,6 +317,8 @@ app.get('/api/search', (req, res) => {
 // ================================================================
 //  ADMIN API  — all under /api/admin
 // ================================================================
+
+app.use('/api/admin', adminAuth);
 
 // GET /api/admin/subjects — full list with lesson count
 app.get('/api/admin/subjects', (req, res) => {
@@ -320,10 +331,10 @@ app.post('/api/admin/subjects', (req, res) => {
   if (!name || !name.trim()) return res.status(400).json({ error: 'name is required' });
   if (!safeKey((key || '').trim())) return res.status(400).json({ error: 'key must be alphanumeric/underscore/hyphen' });
   try {
-    db.run('INSERT INTO subjects (name, key) VALUES (?, ?)', [name.trim(), key.trim()]);
+    db.prepare('INSERT INTO subjects (name, key) VALUES (?, ?)').run(name.trim(), key.trim());
     persistDb();
-    const r = db.exec(`SELECT id FROM subjects WHERE key='${key.trim().replace(/'/g,"''")}'`);
-    res.json({ success: true, id: r[0].values[0][0] });
+    const row = db.prepare('SELECT id FROM subjects WHERE key = ?').get(key.trim());
+    res.json({ success: true, id: row.id });
   } catch (err) {
     res.status(409).json({ error: 'Subject key already exists' });
   }
@@ -332,7 +343,7 @@ app.post('/api/admin/subjects', (req, res) => {
 // DELETE /api/admin/subjects/:id
 app.delete('/api/admin/subjects/:id', (req, res) => {
   if (!safeInt(req.params.id)) return res.status(400).json({ error: 'Invalid id' });
-  db.run('DELETE FROM subjects WHERE id=?', [Number(req.params.id)]);
+  db.prepare('DELETE FROM subjects WHERE id=?').run(Number(req.params.id));
   persistDb();
   res.json({ success: true });
 });
@@ -344,11 +355,11 @@ app.post('/api/admin/lessons', (req, res) => {
   if (!safeInt(number)) return res.status(400).json({ error: 'Invalid lesson number' });
   if (!name || !name.trim()) return res.status(400).json({ error: 'name is required' });
   try {
-    db.run('INSERT INTO lessons (subject_id, number, name, has_qa, has_mcq) VALUES (?,?,?,?,?)',
-      [Number(subject_id), Number(number), name.trim(), has_qa ? 1 : 0, has_mcq ? 1 : 0]);
+    db.prepare('INSERT INTO lessons (subject_id, number, name, has_qa, has_mcq) VALUES (?, ?, ?, ?, ?)')
+      .run(Number(subject_id), Number(number), name.trim(), has_qa ? 1 : 0, has_mcq ? 1 : 0);
     persistDb();
-    const r = db.exec(`SELECT id FROM lessons WHERE subject_id=${Number(subject_id)} AND number=${Number(number)}`);
-    res.json({ success: true, id: r[0].values[0][0] });
+    const row = db.prepare('SELECT id FROM lessons WHERE subject_id = ? AND number = ?').get(Number(subject_id), Number(number));
+    res.json({ success: true, id: row.id });
   } catch (err) {
     res.status(409).json({ error: 'Lesson number already exists in this subject' });
   }
@@ -359,8 +370,8 @@ app.patch('/api/admin/lessons/:id', (req, res) => {
   if (!safeInt(req.params.id)) return res.status(400).json({ error: 'Invalid id' });
   const { name, has_qa, has_mcq } = req.body || {};
   if (!name || !name.trim()) return res.status(400).json({ error: 'name is required' });
-  db.run('UPDATE lessons SET name=?, has_qa=?, has_mcq=? WHERE id=?',
-    [name.trim(), has_qa ? 1 : 0, has_mcq ? 1 : 0, Number(req.params.id)]);
+  db.prepare('UPDATE lessons SET name=?, has_qa=?, has_mcq=? WHERE id=?')
+    .run(name.trim(), has_qa ? 1 : 0, has_mcq ? 1 : 0, Number(req.params.id));
   persistDb();
   res.json({ success: true });
 });
@@ -368,7 +379,7 @@ app.patch('/api/admin/lessons/:id', (req, res) => {
 // DELETE /api/admin/lessons/:id
 app.delete('/api/admin/lessons/:id', (req, res) => {
   if (!safeInt(req.params.id)) return res.status(400).json({ error: 'Invalid id' });
-  db.run('DELETE FROM lessons WHERE id=?', [Number(req.params.id)]);
+  db.prepare('DELETE FROM lessons WHERE id=?').run(Number(req.params.id));
   persistDb();
   res.json({ success: true });
 });
@@ -390,9 +401,8 @@ app.put('/api/admin/lessons/:id/content/:type', (req, res) => {
   const { content } = req.body || {};
   if (typeof content !== 'string') return res.status(400).json({ error: 'content must be a string' });
 
-  // Also sync has_qa / has_mcq flags when content is saved
-  if (type === 'qa')  db.run('UPDATE lessons SET has_qa=1  WHERE id=?', [Number(req.params.id)]);
-  if (type === 'mcq') db.run('UPDATE lessons SET has_mcq=1 WHERE id=?', [Number(req.params.id)]);
+  if (type === 'qa')  db.prepare('UPDATE lessons SET has_qa=1 WHERE id=?').run(Number(req.params.id));
+  if (type === 'mcq') db.prepare('UPDATE lessons SET has_mcq=1 WHERE id=?').run(Number(req.params.id));
 
   upsertContent(Number(req.params.id), type, content);
   res.json({ success: true });
@@ -437,21 +447,25 @@ app.get('*', (req, res, next) => {
 });
 
 // ------------------------------------------------------------------ boot
-async function boot() {
-  const SQL = await initSqlJs();
-  if (fs.existsSync(DB_FILE)) {
-    db = new SQL.Database(fs.readFileSync(DB_FILE));
-    console.log('[db] Loaded existing database from', DB_FILE);
-  } else {
-    db = new SQL.Database();
+function boot() {
+  const exists = fs.existsSync(DB_FILE);
+  db = new Database(DB_FILE);
+  db.exec(SCHEMA);
+  if (!exists) {
     console.log('[db] New database created at', DB_FILE);
+  } else {
+    console.log('[db] Loaded existing database from', DB_FILE);
   }
-  db.run(SCHEMA);
-  migrate(SQL);
+  migrate();
 
   app.listen(PORT, () => {
     console.log(`Study Hub running at http://localhost:${PORT}`);
   });
 }
 
-boot().catch(err => { console.error('Boot failed:', err); process.exit(1); });
+try {
+  boot();
+} catch (err) {
+  console.error('Boot failed:', err);
+  process.exit(1);
+}
