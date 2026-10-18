@@ -1879,3 +1879,256 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
   border-top: 1px solid var(--border);
   margin: 2em 0;
 }
+
+/* =================== MATERIALS & MIND MAPS & PYQ VAULT =================== */
+
+.materials-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 16px 20px;
+  background: var(--bg-elevated);
+  border-bottom: 1px solid var(--border);
+}
+
+.materials-title h2 {
+  margin: 0 0 4px 0;
+  font-size: 1.4rem;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink);
+}
+
+.materials-title p {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.materials-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.select-styled {
+  padding: 8px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 0.9rem;
+  outline: none;
+  cursor: pointer;
+}
+
+.pdf-viewer-wrap {
+  width: 100%;
+  height: calc(100vh - 140px);
+  background: var(--bg);
+  display: flex;
+  position: relative;
+}
+
+.pdf-frame {
+  width: 100%;
+  height: 100%;
+  border: none;
+  background: #2b2b2b;
+}
+
+/* PYQ Vault Styles */
+.pyq-filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 20px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+  overflow-x: auto;
+}
+
+.pyq-filter-btn {
+  padding: 6px 14px;
+  border-radius: 20px;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--ink);
+  font-size: 0.85rem;
+  cursor: pointer;
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.2s ease;
+}
+
+.pyq-filter-btn:hover {
+  background: var(--accent-soft);
+}
+
+.pyq-filter-btn.active {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent);
+  font-weight: 600;
+}
+
+.pyq-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 16px;
+  padding: 20px;
+  max-width: 1400px;
+  margin: 0 auto;
+}
+
+.pyq-card {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.04);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.pyq-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(0,0,0,0.08);
+}
+
+.pyq-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.pyq-badge {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.tag-paper {
+  background: #e0f2fe;
+  color: #0369a1;
+}
+
+.tag-solution {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.tag-fast {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+.tag-question {
+  background: #f3e8ff;
+  color: #7e22ce;
+}
+
+.pyq-size {
+  font-size: 0.78rem;
+  color: var(--ink-faint);
+  font-family: var(--font-mono);
+}
+
+.pyq-card-title {
+  margin: 4px 0 0 0;
+  font-size: 1.05rem;
+  color: var(--ink);
+  line-height: 1.35;
+}
+
+.pyq-filename {
+  margin: 0 0 8px 0;
+  font-size: 0.76rem;
+  color: var(--ink-faint);
+  word-break: break-all;
+}
+
+.pyq-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.pyq-card-actions .btn-primary {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  color: var(--accent-ink);
+  border: none;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Document Modal */
+.paper-modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.6);
+  z-index: 1000;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 20px;
+}
+
+.paper-modal-content {
+  width: 95vw;
+  max-width: 1200px;
+  height: 90vh;
+  background: var(--bg-elevated);
+  border-radius: var(--radius-md);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+}
+
+.paper-modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.paper-modal-header h3 {
+  margin: 0;
+  font-size: 1.1rem;
+  color: var(--ink);
+}
+
+.paper-modal-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.paper-modal-body {
+  flex: 1;
+  background: #1e1e1e;
+}

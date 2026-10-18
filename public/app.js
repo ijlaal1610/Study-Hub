@@ -322,6 +322,8 @@
     document.querySelectorAll('.nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.page === pageName));
     document.querySelectorAll('.page').forEach((p) => p.classList.toggle('active', p.id === `page-${pageName}`));
     if (pageName === 'dashboard') renderDashboard();
+    if (pageName === 'mindmaps') loadMindMapsPage();
+    if (pageName === 'pyqs') loadPyqsPage();
     if (pageName === 'manage') loadManagePage();
     if (pageName === 'guide') loadGuidePage();
   }
@@ -1422,6 +1424,200 @@
   }
 
   // ---------------------------------------------------------------
+  // 15. Mind Maps & Concept Flowcharts
+  // ---------------------------------------------------------------
+  let mindmapsLoadedSubject = null;
+
+  async function loadMindMapsPage() {
+    const sel = document.getElementById('mindmap-subject-select');
+    if (!sel) return;
+
+    if (sel.options.length === 0 && state.subjects.length > 0) {
+      sel.innerHTML = state.subjects.map(s => `<option value="${escapeAttr(s.key)}">${escapeHtml(s.name)}</option>`).join('');
+      sel.addEventListener('change', () => renderMindMap(sel.value));
+    }
+
+    const activeKey = sel.value || (state.subjects[0] ? state.subjects[0].key : 'Economics_Class12');
+    sel.value = activeKey;
+    renderMindMap(activeKey);
+
+    const btnFullscreen = document.getElementById('btn-mindmap-fullscreen');
+    if (btnFullscreen && !btnFullscreen.dataset.bound) {
+      btnFullscreen.dataset.bound = 'true';
+      btnFullscreen.addEventListener('click', () => {
+        const wrap = document.getElementById('mindmap-viewer-wrap');
+        if (!document.fullscreenElement) {
+          wrap.requestFullscreen().catch(() => {});
+        } else {
+          document.exitFullscreen().catch(() => {});
+        }
+      });
+    }
+  }
+
+  async function renderMindMap(subjectKey) {
+    if (mindmapsLoadedSubject === subjectKey) return;
+    mindmapsLoadedSubject = subjectKey;
+
+    const iframe = document.getElementById('mindmap-iframe');
+    const btnNewTab = document.getElementById('btn-mindmap-newtab');
+    const btnDownload = document.getElementById('btn-mindmap-download');
+
+    try {
+      const data = await apiGet(`/api/materials/${encodeURIComponent(subjectKey)}`);
+      const mindmap = (data.materials || []).find(m => m.category === 'mindmap');
+      if (mindmap) {
+        const pdfUrl = `/api/materials/view/${encodeURIComponent(subjectKey)}/${encodeURIComponent(mindmap.filename)}`;
+        iframe.src = pdfUrl;
+        if (btnNewTab) btnNewTab.href = pdfUrl;
+        if (btnDownload) {
+          btnDownload.href = pdfUrl;
+          btnDownload.download = mindmap.filename;
+        }
+      } else {
+        iframe.src = 'about:blank';
+        if (btnNewTab) btnNewTab.href = '#';
+        if (btnDownload) btnDownload.href = '#';
+      }
+    } catch (err) {
+      console.warn('Failed to load mind map:', err);
+    }
+  }
+
+  // ---------------------------------------------------------------
+  // 15B. PYQ Vault & Solved Papers
+  // ---------------------------------------------------------------
+  let pyqMaterials = [];
+  let pyqActiveFilter = 'all';
+
+  async function loadPyqsPage() {
+    const sel = document.getElementById('pyq-subject-select');
+    if (!sel) return;
+
+    if (sel.options.length === 0 && state.subjects.length > 0) {
+      sel.innerHTML = state.subjects.map(s => `<option value="${escapeAttr(s.key)}">${escapeHtml(s.name)}</option>`).join('');
+      sel.addEventListener('change', () => fetchAndRenderPyqs(sel.value));
+    }
+
+    const activeKey = sel.value || (state.subjects[0] ? state.subjects[0].key : 'Economics_Class12');
+    sel.value = activeKey;
+
+    document.querySelectorAll('.pyq-filter-btn').forEach(btn => {
+      if (!btn.dataset.bound) {
+        btn.dataset.bound = 'true';
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.pyq-filter-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          pyqActiveFilter = btn.dataset.filter;
+          renderPyqGrid();
+        });
+      }
+    });
+
+    const modal = document.getElementById('paper-modal');
+    const btnClose = document.getElementById('paper-modal-close');
+    if (btnClose && !btnClose.dataset.bound) {
+      btnClose.dataset.bound = 'true';
+      btnClose.addEventListener('click', () => {
+        modal.style.display = 'none';
+        document.getElementById('paper-modal-iframe').src = '';
+      });
+    }
+
+    await fetchAndRenderPyqs(activeKey);
+  }
+
+  async function fetchAndRenderPyqs(subjectKey) {
+    const container = document.getElementById('pyq-grid-container');
+    if (!container) return;
+    container.innerHTML = '<p class="muted">Loading past year papers and solutions…</p>';
+
+    try {
+      const data = await apiGet(`/api/materials/${encodeURIComponent(subjectKey)}`);
+      pyqMaterials = (data.materials || []).filter(m => m.category !== 'mindmap');
+      renderPyqGrid();
+    } catch (err) {
+      container.innerHTML = `<p class="error">Failed to load materials: ${escapeHtml(err.message)}</p>`;
+    }
+  }
+
+  function renderPyqGrid() {
+    const container = document.getElementById('pyq-grid-container');
+    if (!container) return;
+
+    const filtered = pyqMaterials.filter(item => {
+      if (pyqActiveFilter === 'all') return true;
+      if (pyqActiveFilter === 'pyq_paper') return item.category === 'pyq_paper';
+      if (pyqActiveFilter === 'pyq_solution') return item.category === 'pyq_solution';
+      if (pyqActiveFilter === 'short_notes') return item.category === 'short_notes';
+      if (pyqActiveFilter === 'questions') return item.category === 'questions';
+      return false;
+    });
+
+    if (filtered.length === 0) {
+      container.innerHTML = '<p class="muted">No documents found matching this filter.</p>';
+      return;
+    }
+
+    const subjectKey = document.getElementById('pyq-subject-select').value || 'Economics_Class12';
+
+    container.innerHTML = filtered.map(item => {
+      let icon = 'fa-file-lines';
+      let tagClass = 'tag-paper';
+      let tagLabel = 'Exam Paper';
+
+      if (item.category === 'pyq_solution') {
+        icon = 'fa-circle-check';
+        tagClass = 'tag-solution';
+        tagLabel = 'Worked Solution';
+      } else if (item.category === 'short_notes') {
+        icon = 'fa-bolt';
+        tagClass = 'tag-fast';
+        tagLabel = 'Fast Revision';
+      } else if (item.category === 'questions') {
+        icon = 'fa-list-check';
+        tagClass = 'tag-question';
+        tagLabel = 'Question Bank';
+      }
+
+      const viewUrl = `/api/materials/view/${encodeURIComponent(subjectKey)}/${encodeURIComponent(item.filename)}`;
+
+      return `
+        <div class="pyq-card">
+          <div class="pyq-card-top">
+            <span class="pyq-badge ${tagClass}"><i class="fa-solid ${icon}"></i> ${tagLabel}</span>
+            <span class="pyq-size">${escapeHtml(item.sizeFormatted)}</span>
+          </div>
+          <h4 class="pyq-card-title">${escapeHtml(item.title)}</h4>
+          <p class="pyq-filename small muted">${escapeHtml(item.filename)}</p>
+          <div class="pyq-card-actions">
+            <button class="btn btn-sm btn-primary open-paper-btn" data-url="${viewUrl}" data-title="${escapeAttr(item.title)}"><i class="fa-solid fa-eye"></i> View Document</button>
+            <a class="btn btn-sm ghost" href="${viewUrl}" target="_blank" download="${escapeAttr(item.filename)}" title="Download PDF"><i class="fa-solid fa-download"></i></a>
+            <a class="btn btn-sm ghost" href="${viewUrl}" target="_blank" title="Open in new tab"><i class="fa-solid fa-arrow-up-right-from-square"></i></a>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    container.querySelectorAll('.open-paper-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const url = btn.dataset.url;
+        const title = btn.dataset.title;
+        openPaperModal(url, title);
+      });
+    });
+  }
+
+  function openPaperModal(url, title) {
+    const modal = document.getElementById('paper-modal');
+    if (!modal) return;
+    document.getElementById('paper-modal-title').textContent = title;
+    document.getElementById('paper-modal-iframe').src = url;
+    document.getElementById('paper-modal-download').href = url;
+    document.getElementById('paper-modal-tab').href = url;
+    modal.style.display = 'flex';
+  }
+
   // ---------------------------------------------------------------
   // 16. Manage page — subjects, lessons, content editors, PDF upload
   // ---------------------------------------------------------------

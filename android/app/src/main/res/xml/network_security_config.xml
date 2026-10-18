@@ -11,8 +11,14 @@
   set android:networkSecurityConfig in the manifest to the system default.
 -->
 <network-security-config>
-    <!-- Allow HTTP to any host so users can point to their VM or LAN IP -->
-    <base-config cleartextTrafficPermitted="true">
+    <!-- Local development and emulator cleartext only -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="true">localhost</domain>
+        <domain includeSubdomains="true">127.0.0.1</domain>
+        <domain includeSubdomains="true">10.0.2.2</domain>
+    </domain-config>
+    <!-- Enforce HTTPS for remote servers like study.lumeza.in -->
+    <base-config cleartextTrafficPermitted="false">
         <trust-anchors>
             <certificates src="system" />
         </trust-anchors>

@@ -28,6 +28,8 @@
   <nav class="topnav">
     <button class="nav-btn active" data-page="dashboard"><i class="fa-solid fa-house"></i> Dashboard</button>
     <button class="nav-btn" data-page="reader"><i class="fa-solid fa-book-open"></i> Notes</button>
+    <button class="nav-btn" data-page="mindmaps"><i class="fa-solid fa-diagram-project"></i> Mind Maps</button>
+    <button class="nav-btn" data-page="pyqs"><i class="fa-solid fa-file-signature"></i> PYQ Vault</button>
     <button class="nav-btn" data-page="practice"><i class="fa-solid fa-brain"></i> Practice</button>
     <button class="nav-btn" data-page="search"><i class="fa-solid fa-magnifying-glass"></i> Search</button>
     <button class="nav-btn" data-page="manage"><i class="fa-solid fa-sliders"></i> Manage</button>
@@ -178,6 +180,66 @@
       <button class="rmn-btn" data-show="right"><i class="fa-solid fa-brain"></i><span>Recall</span></button>
     </nav>
   </section>
+
+  <!-- ============ PAGE 3: MIND MAPS ============ -->
+  <section class="page" id="page-mindmaps">
+    <div class="materials-header">
+      <div class="materials-title">
+        <h2><i class="fa-solid fa-diagram-project"></i> Concept Mind Maps</h2>
+        <p class="muted">High-yield visual summary flowcharts and concept trees for rapid chapter revision.</p>
+      </div>
+      <div class="materials-controls">
+        <select id="mindmap-subject-select" class="select-styled"></select>
+        <button id="btn-mindmap-fullscreen" class="ghost" title="Toggle Fullscreen"><i class="fa-solid fa-expand"></i> Fullscreen</button>
+        <a id="btn-mindmap-newtab" class="ghost" href="#" target="_blank"><i class="fa-solid fa-arrow-up-right-from-square"></i> Open in Tab</a>
+        <a id="btn-mindmap-download" class="ghost" href="#" target="_blank" download><i class="fa-solid fa-download"></i> Download PDF</a>
+      </div>
+    </div>
+    <div class="pdf-viewer-wrap" id="mindmap-viewer-wrap">
+      <iframe id="mindmap-iframe" class="pdf-frame" src="" title="Mind Map Viewer"></iframe>
+    </div>
+  </section>
+
+  <!-- ============ PAGE 4: PYQ VAULT ============ -->
+  <section class="page" id="page-pyqs">
+    <div class="materials-header">
+      <div class="materials-title">
+        <h2><i class="fa-solid fa-file-signature"></i> Past Year Papers &amp; Solved Solutions</h2>
+        <p class="muted">Official NIOS Class 12 Past Question Papers, Step-by-Step Worked Solutions, and Chapter Question Banks.</p>
+      </div>
+      <div class="materials-controls">
+        <select id="pyq-subject-select" class="select-styled"></select>
+      </div>
+    </div>
+    <div class="pyq-filter-bar">
+      <button class="pyq-filter-btn active" data-filter="all">All Documents</button>
+      <button class="pyq-filter-btn" data-filter="pyq_paper"><i class="fa-solid fa-file-lines"></i> Exam Papers</button>
+      <button class="pyq-filter-btn" data-filter="pyq_solution"><i class="fa-solid fa-circle-check"></i> Worked Solutions</button>
+      <button class="pyq-filter-btn" data-filter="short_notes"><i class="fa-solid fa-bolt"></i> Fast Revision</button>
+      <button class="pyq-filter-btn" data-filter="questions"><i class="fa-solid fa-list-check"></i> Chapter Questions</button>
+    </div>
+    <div class="pyq-grid" id="pyq-grid-container">
+      <p class="muted">Loading past year papers and solutions…</p>
+    </div>
+
+    <!-- Embedded Paper Modal Viewer -->
+    <div id="paper-modal" class="paper-modal" style="display:none;">
+      <div class="paper-modal-content">
+        <div class="paper-modal-header">
+          <h3 id="paper-modal-title">Document Viewer</h3>
+          <div class="paper-modal-actions">
+            <a id="paper-modal-download" class="ghost small-btn" href="#" target="_blank" download><i class="fa-solid fa-download"></i> Download</a>
+            <a id="paper-modal-tab" class="ghost small-btn" href="#" target="_blank"><i class="fa-solid fa-arrow-up-right-from-square"></i> Open in Tab</a>
+            <button id="paper-modal-close" class="ghost small-btn"><i class="fa-solid fa-xmark"></i> Close</button>
+          </div>
+        </div>
+        <div class="paper-modal-body">
+          <iframe id="paper-modal-iframe" class="pdf-frame" src=""></iframe>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <section class="page" id="page-practice">
     <div class="practice-header">
       <div class="practice-selectors">
