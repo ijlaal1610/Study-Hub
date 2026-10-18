@@ -2038,6 +2038,34 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
   color: #7e22ce;
 }
 
+.tag-dpp {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.tag-slide {
+  background: #ede9fe;
+  color: #6d28d9;
+}
+
+.apk-nav-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--accent);
+  color: #fff;
+  padding: 5px 11px;
+  border-radius: var(--radius-sm);
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: opacity 0.15s ease;
+}
+
+.apk-nav-badge:hover {
+  opacity: 0.9;
+}
+
 .pyq-size {
   font-size: 0.78rem;
   color: var(--ink-faint);

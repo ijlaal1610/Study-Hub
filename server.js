@@ -470,6 +470,18 @@ app.get('/api/materials/:subjectKey', (req, res) => {
     } else if (filename.toLowerCase().includes('short_notes')) {
       category = 'short_notes';
       title = 'High-Yield Short Revision Notes';
+    } else if (filename.toLowerCase().startsWith('dpp_')) {
+      category = 'dpp';
+      // Format clean title e.g. "DPP Day 01: Measures of Central Tendency Ch-8"
+      const clean = filename.replace(/^DPP_/i, '').replace(/\.pdf$/i, '').replace(/_/g, ' ');
+      title = clean.replace(/Day (\d+)/i, (m, d) => `Day ${d.padStart(2, '0')}: `);
+    } else if (filename.toLowerCase().startsWith('slide_')) {
+      category = 'slide';
+      const clean = filename.replace(/^Slide_/i, '').replace(/\.pdf$/i, '').replace(/_/g, ' ');
+      title = clean.replace(/Day (\d+)/i, (m, d) => `Day ${d.padStart(2, '0')}: `);
+    } else if (filename.toLowerCase().includes('commerce_stream')) {
+      category = 'short_notes';
+      title = 'Commerce Stream Important Chapters Guide';
     } else if (filename.toLowerCase().includes('pyq_april_2024')) {
       category = 'pyq_paper';
       title = 'April 2024 Question Paper (English)';
@@ -513,6 +525,24 @@ app.get('/api/materials/view/:subjectKey/:filename', (req, res) => {
   if (!fs.existsSync(filepath)) return res.status(404).send('File not found');
 
   res.sendFile(filepath, { headers: { 'Content-Type': 'application/pdf' } });
+});
+
+// ------------------------------------------------------------------ Android APK download routes
+app.get(['/download/apk', '/downloads/study-hub.apk', '/download/android'], (req, res) => {
+  const apkPath = path.join(__dirname, 'public', 'downloads', 'study-hub.apk');
+  const fallbackPath = path.join(__dirname, 'public', 'downloads', 'app-debug.apk');
+  const target = fs.existsSync(apkPath) ? apkPath : (fs.existsSync(fallbackPath) ? fallbackPath : null);
+
+  if (target) {
+    res.download(target, 'study-hub.apk', {
+      headers: {
+        'Content-Type': 'application/vnd.android.package-archive',
+        'Content-Disposition': 'attachment; filename="study-hub.apk"'
+      }
+    });
+  } else {
+    res.status(404).send('APK build not found.');
+  }
 });
 
 // ------------------------------------------------------------------ SPA fallback

@@ -35,10 +35,13 @@
     <button class="nav-btn" data-page="manage"><i class="fa-solid fa-sliders"></i> Manage</button>
     <button class="nav-btn" data-page="guide"><i class="fa-solid fa-circle-question"></i> Guide</button>
   </nav>
-  <div class="theme-switch">
-    <button class="theme-btn" data-theme-choice="light" title="Light theme"><i class="fa-solid fa-sun"></i></button>
-    <button class="theme-btn" data-theme-choice="sepia" title="Sepia theme"><i class="fa-solid fa-droplet"></i></button>
-    <button class="theme-btn" data-theme-choice="dark" title="Dark theme"><i class="fa-solid fa-moon"></i></button>
+  <div class="topbar-actions" style="display:flex; align-items:center; gap:10px;">
+    <a href="/download/apk" class="apk-nav-badge" title="Download Android App APK" download><i class="fa-brands fa-android"></i> <span>Get App</span></a>
+    <div class="theme-switch">
+      <button class="theme-btn" data-theme-choice="light" title="Light theme"><i class="fa-solid fa-sun"></i></button>
+      <button class="theme-btn" data-theme-choice="sepia" title="Sepia theme"><i class="fa-solid fa-droplet"></i></button>
+      <button class="theme-btn" data-theme-choice="dark" title="Dark theme"><i class="fa-solid fa-moon"></i></button>
+    </div>
   </div>
 </header>
 
@@ -47,6 +50,17 @@
   <!-- ============ PAGE 1: DASHBOARD ============ -->
   <section class="page active" id="page-dashboard">
     <div class="dashboard-grid">
+
+      <div class="card app-card">
+        <h3><i class="fa-brands fa-android" style="color:var(--accent);"></i> Android App</h3>
+        <p class="muted small" style="margin-top:6px;">Directly install Study Hub on your Android phone for native offline reading &amp; practice.</p>
+        <div style="margin-top:14px; display:flex; flex-direction:column; gap:8px;">
+          <a href="/download/apk" class="btn btn-primary" download style="text-align:center; padding:9px 14px; font-weight:600; text-decoration:none; display:inline-flex; align-items:center; justify-content:center; gap:8px; border-radius:6px; background:var(--accent); color:#fff;">
+            <i class="fa-solid fa-download"></i> Download APK (v1.0.0)
+          </a>
+          <small class="muted" style="font-size:0.75rem; text-align:center;">Server URL: <code>https://study.lumeza.in</code></small>
+        </div>
+      </div>
 
       <div class="card goal-card">
         <h3>Daily Study Goal</h3>
@@ -213,6 +227,8 @@
     </div>
     <div class="pyq-filter-bar">
       <button class="pyq-filter-btn active" data-filter="all">All Documents</button>
+      <button class="pyq-filter-btn" data-filter="dpp"><i class="fa-solid fa-pen-to-square"></i> DPP Worksheets</button>
+      <button class="pyq-filter-btn" data-filter="slide"><i class="fa-solid fa-chalkboard-user"></i> Class Slides</button>
       <button class="pyq-filter-btn" data-filter="pyq_paper"><i class="fa-solid fa-file-lines"></i> Exam Papers</button>
       <button class="pyq-filter-btn" data-filter="pyq_solution"><i class="fa-solid fa-circle-check"></i> Worked Solutions</button>
       <button class="pyq-filter-btn" data-filter="short_notes"><i class="fa-solid fa-bolt"></i> Fast Revision</button>

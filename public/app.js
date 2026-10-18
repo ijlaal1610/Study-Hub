@@ -1547,6 +1547,8 @@
 
     const filtered = pyqMaterials.filter(item => {
       if (pyqActiveFilter === 'all') return true;
+      if (pyqActiveFilter === 'dpp') return item.category === 'dpp';
+      if (pyqActiveFilter === 'slide') return item.category === 'slide';
       if (pyqActiveFilter === 'pyq_paper') return item.category === 'pyq_paper';
       if (pyqActiveFilter === 'pyq_solution') return item.category === 'pyq_solution';
       if (pyqActiveFilter === 'short_notes') return item.category === 'short_notes';
@@ -1566,7 +1568,15 @@
       let tagClass = 'tag-paper';
       let tagLabel = 'Exam Paper';
 
-      if (item.category === 'pyq_solution') {
+      if (item.category === 'dpp') {
+        icon = 'fa-pen-to-square';
+        tagClass = 'tag-dpp';
+        tagLabel = 'DPP Practice';
+      } else if (item.category === 'slide') {
+        icon = 'fa-chalkboard-user';
+        tagClass = 'tag-slide';
+        tagLabel = 'Class Slides';
+      } else if (item.category === 'pyq_solution') {
         icon = 'fa-circle-check';
         tagClass = 'tag-solution';
         tagLabel = 'Worked Solution';
