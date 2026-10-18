@@ -4,3 +4,7 @@ node_modules/
 data/*.db*
 data/materials/
 data/uploads/
+public/downloads/
+*_catalog.json
+download_mvs_*.py
+check_slides.py

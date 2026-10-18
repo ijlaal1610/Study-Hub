@@ -132,10 +132,22 @@ gradlew.bat assembleDebug
 
 APK is at `android/app/build/outputs/apk/debug/app-debug.apk`.
 
+### Downloading & Installing the Android App
+
+1. **Direct Download from Live Server:**
+   Visit **[https://study.lumeza.in/download/apk](https://study.lumeza.in/download/apk)** on your Android phone (or tap **"Get App"** in the top navigation bar of Study Hub).
+2. **Install APK:**
+   Open the downloaded `study-hub.apk`. If prompted, enable *"Install unknown apps"* for your browser.
+3. **Connect:**
+   When prompted on first launch, enter your server URL:
+   ```
+   https://study.lumeza.in
+   ```
+   Your notes, mind maps, DPPs, and practice quizzes will load natively.
+
 ### Build via GitHub Actions (CI/CD)
 
-Every push to `main` builds a **debug APK** automatically and stores it as a
-workflow artifact (valid 14 days). Download from the Actions tab.
+Every push to `main` builds a **debug APK** automatically and uploads it as a workflow artifact under the [GitHub Actions tab](https://github.com/ijlaal1610/Study-Hub/actions).
 
 **Release APK** (signed, installable without "Unknown sources" warning):
 

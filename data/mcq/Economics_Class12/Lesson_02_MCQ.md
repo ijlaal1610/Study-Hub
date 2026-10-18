@@ -1,71 +1,54 @@
-# Lesson 2 — MCQ Quiz: Money and Banking
+# Lesson 2 — MCQ Quiz
 
-## Q1. Which of these is NOT a function of money?
-A) Medium of exchange
-B) Measure of value
-C) Store of value
-D) Source of production
-
-**Answer:** D
-
-**Explanation:** Money's core functions are medium of exchange, measure of value, store of value, and standard of deferred payment — not production itself.
-
-## Q2. Fiat money is:
-A) Backed by gold reserves
-B) Declared legal tender by the government without commodity backing
-C) Only usable internationally
-D) Issued exclusively by commercial banks
-
+## Q1. Which body was established in 1950 under the chairmanship of India's first Prime Minister, Jawaharlal Nehru, to formulate development plans?
+A) National Development Council
+B) Planning Commission
+C) Central Statistical Organisation
+D) NITI Aayog
 **Answer:** B
+**Explanation:** The Planning Commission was established in 1950 by Prime Minister Jawaharlal Nehru. Its main function was to formulate plans keeping in view the country's resources and suggesting the best methods to utilize them effectively.
 
-**Explanation:** Fiat money has value because the government declares it legal tender, not because it's backed by a physical commodity.
 
-## Q3. CRR stands for:
-A) Credit Reserve Rate
-B) Cash Reserve Ratio
-C) Currency Regulation Rule
-D) Capital Risk Ratio
-
-**Answer:** B
-
-**Explanation:** CRR is the percentage of deposits commercial banks must hold with the RBI.
-
-## Q4. Increasing the CRR will:
-A) Increase the money supply
-B) Decrease the money supply
-C) Have no effect on money supply
-D) Only affect foreign banks
-
-**Answer:** B
-
-**Explanation:** A higher CRR leaves banks with fewer funds to lend, contracting the money supply.
-
-## Q5. The repo rate is the rate at which:
-A) RBI borrows from commercial banks
-B) Commercial banks lend to each other
-C) RBI lends short-term funds to banks against securities
-D) Banks lend to the general public
-
+## Q2. Economic growth, as an objective of planning, is defined by an increase in which of the following?
+A) Money income or nominal national income at current prices
+B) Prices of existing goods and services
+C) Real national income and real per capita income
+D) The total size of the population
 **Answer:** C
+**Explanation:** The objective of economic growth implies that real national income (national income at constant prices) and real per capita income must grow every year at a targeted rate, representing an actual increase in output rather than just rising prices.
 
-**Explanation:** Repo rate is RBI's short-term, collateralized lending rate to commercial banks.
 
-## Q6. RBI acting as "lender of last resort" means it:
-A) Refuses to lend to failing banks
-B) Provides emergency funding to banks facing a shortage of funds
-C) Only lends to the government
-D) Sets interest rates for foreign loans
-
+## Q3. In economics, the labor force of a country is traditionally supplied by the population in which age group?
+A) 0 to 14 years
+B) 15 to 59 years
+C) 15 to 65 years
+D) 60 years and above
 **Answer:** B
+**Explanation:** The labor force comprises adult persons who are willing and able to work, which is supplied by the population in the active working age group of 15 to 59 years.
 
-**Explanation:** When banks can't secure funds elsewhere, RBI steps in to prevent failures and protect financial stability.
 
-## Q7. The money multiplier effect describes how:
-A) Physical currency is printed
-B) An initial deposit leads to a larger increase in total money supply through repeated lending
-C) Gold reserves back paper currency
-D) Foreign exchange rates are set
+## Q4. During which Five Year Plan was the actual growth rate of national income higher than the targeted growth rate?
+A) First Five Year Plan (1951-56)
+B) Second Five Year Plan (1956-61)
+C) Ninth Five Year Plan (1997-2002)
+D) Eleventh Five Year Plan (2007-12)
+**Answer:** A
+**Explanation:** The first five-year plan was a great success; it achieved a growth rate of 3.6 percent against a target of 2.1 percent. In most subsequent plans, the targeted growth rates were not fully achieved.
 
+
+## Q5. What does the term "liberalization" mean under the New Economic Policy of 1991?
+A) The transfer of ownership of public sector units to private individuals
+B) The reduction of tariffs on imports to promote free trade
+C) The withdrawal of controls, regulations, and licensing requirements for starting and running industries
+D) The complete takeover of private companies by the government
+**Answer:** C
+**Explanation:** Liberalization refers to the dismantling of government controls and regulations, specifically the abolishment of the licensing system that private units had to navigate to start or expand business activities.
+
+
+## Q6. Selling a part of the shares or assets of public sector undertakings to the private sector or public is known as:
+A) Liberalization
+B) Disinvestment
+C) Globalization
+D) Decentralization
 **Answer:** B
-
-**Explanation:** As banks lend out portions of deposits which get redeposited and re-lent, the initial deposit multiplies into a larger total money supply, subject to reserve requirements.
+**Explanation:** Disinvestment is a tool of privatization where the government sells a portion of its equity shareholding in public sector undertakings (PSUs) to private investors or the general public.

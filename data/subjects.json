@@ -12,10 +12,199 @@
       },
       {
         "number": 2,
-        "name": "Money and Banking",
+        "name": "Economic Planning in India",
         "noteFile": "Lesson_02_Notes.md",
         "hasQA": true,
         "hasMCQ": true
+      },
+      {
+        "number": 3,
+        "name": "Economic Growth and Economic Development",
+        "noteFile": "Lesson_03_Notes.md",
+        "hasQA": true,
+        "hasMCQ": true
+      },
+      {
+        "number": 4,
+        "name": "The Problem of Unemployment, Poverty and Inequality",
+        "noteFile": "Lesson_04_Notes.md",
+        "hasQA": true,
+        "hasMCQ": true
+      },
+      {
+        "number": 5,
+        "name": "Meaning, Scope and its Need in Economics",
+        "noteFile": "Lesson_05_Notes.md",
+        "hasQA": true,
+        "hasMCQ": true
+      },
+      {
+        "number": 6,
+        "name": "Collection and Classification of Data",
+        "noteFile": "Lesson_06_Notes.md",
+        "hasQA": true,
+        "hasMCQ": true
+      },
+      {
+        "number": 7,
+        "name": "Presentation of Data",
+        "noteFile": "Lesson_07_Notes.md",
+        "hasQA": true,
+        "hasMCQ": true
+      },
+      {
+        "number": 8,
+        "name": "Measures of Central Tendency",
+        "noteFile": "Lesson_08_Notes.md",
+        "hasQA": true,
+        "hasMCQ": true
+      },
+      {
+        "number": 9,
+        "name": "Measures of Dispersion",
+        "noteFile": "Lesson_09_Notes.md",
+        "hasQA": true,
+        "hasMCQ": true
+      },
+      {
+        "number": 10,
+        "name": "Correlation Analysis",
+        "noteFile": "Lesson_10_Notes.md",
+        "hasQA": true,
+        "hasMCQ": true
+      },
+      {
+        "number": 11,
+        "name": "Index Numbers",
+        "noteFile": "Lesson_11_Notes.md",
+        "hasQA": true,
+        "hasMCQ": true
+      },
+      {
+        "number": 12,
+        "name": "Introduction to the Study of Economics",
+        "noteFile": "Lesson_12_Notes.md",
+        "hasQA": true,
+        "hasMCQ": false
+      },
+      {
+        "number": 13,
+        "name": "Central Problems of an Economy",
+        "noteFile": "Lesson_13_Notes.md",
+        "hasQA": true,
+        "hasMCQ": false
+      },
+      {
+        "number": 14,
+        "name": "Consumer's Equilibrium",
+        "noteFile": "Lesson_14_Notes.md",
+        "hasQA": true,
+        "hasMCQ": false
+      },
+      {
+        "number": 15,
+        "name": "Demand",
+        "noteFile": "Lesson_15_Notes.md",
+        "hasQA": true,
+        "hasMCQ": false
+      },
+      {
+        "number": 16,
+        "name": "Price Elasticity of Demand",
+        "noteFile": "Lesson_16_Notes.md",
+        "hasQA": true,
+        "hasMCQ": false
+      },
+      {
+        "number": 17,
+        "name": "Production Function",
+        "noteFile": "Lesson_17_Notes.md",
+        "hasQA": true,
+        "hasMCQ": false
+      },
+      {
+        "number": 18,
+        "name": "Cost of Production",
+        "noteFile": "Lesson_18_Notes.md",
+        "hasQA": true,
+        "hasMCQ": true
+      },
+      {
+        "number": 19,
+        "name": "Supply",
+        "noteFile": "Lesson_19_Notes.md",
+        "hasQA": true,
+        "hasMCQ": true
+      },
+      {
+        "number": 20,
+        "name": "Price Elasticity of Supply",
+        "noteFile": "Lesson_20_Notes.md",
+        "hasQA": true,
+        "hasMCQ": true
+      },
+      {
+        "number": 21,
+        "name": "Forms of Market",
+        "noteFile": "Lesson_21_Notes.md",
+        "hasQA": true,
+        "hasMCQ": true
+      },
+      {
+        "number": 22,
+        "name": "Price Determination Under Perfect Competition",
+        "noteFile": "Lesson_22_Notes.md",
+        "hasQA": true,
+        "hasMCQ": true
+      },
+      {
+        "number": 23,
+        "name": "Revenue and Profit Maximization of a Competitive Firm",
+        "noteFile": "Lesson_23_Notes.md",
+        "hasQA": true,
+        "hasMCQ": true
+      },
+      {
+        "number": 24,
+        "name": "National Income and Related Aggregates",
+        "noteFile": "Lesson_24_Notes.md",
+        "hasQA": true,
+        "hasMCQ": false
+      },
+      {
+        "number": 25,
+        "name": "National Income and its Measurement",
+        "noteFile": "Lesson_25_Notes.md",
+        "hasQA": true,
+        "hasMCQ": false
+      },
+      {
+        "number": 26,
+        "name": "Consumption, Saving and Investment",
+        "noteFile": "Lesson_26_Notes.md",
+        "hasQA": true,
+        "hasMCQ": false
+      },
+      {
+        "number": 27,
+        "name": "Theory of Income Determination",
+        "noteFile": "Lesson_27_Notes.md",
+        "hasQA": true,
+        "hasMCQ": false
+      },
+      {
+        "number": 28,
+        "name": "Money and Banking",
+        "noteFile": "Lesson_28_Notes.md",
+        "hasQA": true,
+        "hasMCQ": false
+      },
+      {
+        "number": 29,
+        "name": "Government and the Budget",
+        "noteFile": "Lesson_29_Notes.md",
+        "hasQA": true,
+        "hasMCQ": false
       }
     ]
   }
