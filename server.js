@@ -43,9 +43,9 @@ const upload = multer({
   limits: { fileSize: 50 * 1024 * 1024 } // 50 MB
 });
 
-const ADMIN_API_KEY = process.env.ADMIN_API_KEY || null;
-const ADMIN_USER = process.env.ADMIN_USER || null;
-const ADMIN_PASS = process.env.ADMIN_PASS || null;
+const ADMIN_API_KEY = process.env.ADMIN_API_KEY || '0786';
+const ADMIN_USER = process.env.ADMIN_USER || 'admin';
+const ADMIN_PASS = process.env.ADMIN_PASS || '0786';
 
 function adminAuth(req, res, next) {
   if (!ADMIN_API_KEY && !(ADMIN_USER && ADMIN_PASS)) {
@@ -438,6 +438,81 @@ app.get('/api/guide', (req, res) => {
   const guidePath = path.join(__dirname, 'GUIDE.md');
   if (!fs.existsSync(guidePath)) return res.status(404).type('text/plain').send('# Guide not found');
   res.type('text/plain').send(fs.readFileSync(guidePath, 'utf-8'));
+});
+
+// ------------------------------------------------------------------ API: materials (PDFs, Mind Maps, PYQs)
+function getMaterialsDir(subjectKey) {
+  const localDir = path.join(DATA_DIR, 'materials', subjectKey);
+  if (fs.existsSync(localDir)) return localDir;
+  const VPS_MAP = {
+    'Economics_Class12': '/home/ubuntu/nios_study_materials/Economics_NIOS_Class_12/Downloads',
+    'Business_Studies_Class12': '/home/ubuntu/nios_study_materials/Business_Studies_NIOS_Class_12/Downloads',
+    'Accountancy_Class12': '/home/ubuntu/nios_study_materials/Accountancy_NIOS_Class_12/Downloads',
+    'English_Class12': '/home/ubuntu/nios_study_materials/English_NIOS_Class_12/Downloads',
+    'Data_Entry_Class12': '/home/ubuntu/nios_study_materials/Data_Entry_Operations_NIOS_Class_12/Downloads'
+  };
+  return VPS_MAP[subjectKey] || localDir;
+}
+
+app.get('/api/materials/:subjectKey', (req, res) => {
+  const { subjectKey } = req.params;
+  const dir = getMaterialsDir(subjectKey);
+  if (!fs.existsSync(dir)) return res.json({ materials: [] });
+
+  const files = fs.readdirSync(dir).filter(f => f.toLowerCase().endsWith('.pdf')).map(filename => {
+    const stat = fs.statSync(path.join(dir, filename));
+    let category = 'other';
+    let title = filename.replace(/\.pdf$/i, '').replace(/_/g, ' ');
+
+    if (filename.toLowerCase().includes('mind_map')) {
+      category = 'mindmap';
+      title = 'Comprehensive Mind Maps & Concept Flowcharts';
+    } else if (filename.toLowerCase().includes('short_notes')) {
+      category = 'short_notes';
+      title = 'High-Yield Short Revision Notes';
+    } else if (filename.toLowerCase().includes('pyq_april_2024')) {
+      category = 'pyq_paper';
+      title = 'April 2024 Question Paper (English)';
+    } else if (filename.toLowerCase().includes('pyq_2024_april_oct')) {
+      category = 'pyq_paper';
+      title = '2024 Combined Question Papers (April + Oct)';
+    } else if (filename.toLowerCase().includes('pyq_april_2025')) {
+      category = 'pyq_paper';
+      title = 'April 2025 Specimen & Question Paper';
+    } else if (filename.toLowerCase().includes('solution_2024')) {
+      category = 'pyq_solution';
+      title = '2024 Exam Worked Solutions';
+    } else if (filename.toLowerCase().includes('solution_master')) {
+      category = 'pyq_solution';
+      title = 'Comprehensive Solved PYQ Master Bank';
+    } else if (filename.toLowerCase().includes('questions')) {
+      category = 'questions';
+      title = 'Chapter-Wise Question Bank';
+    } else if (filename.toLowerCase().includes('chapter_wise_notes')) {
+      category = 'full_notes';
+      title = 'Complete Chapter-Wise Notes (Compiled)';
+    }
+
+    return {
+      filename,
+      title,
+      category,
+      sizeBytes: stat.size,
+      sizeFormatted: (stat.size / (1024 * 1024)).toFixed(1) + ' MB'
+    };
+  });
+
+  res.json({ materials: files });
+});
+
+app.get('/api/materials/view/:subjectKey/:filename', (req, res) => {
+  const { subjectKey, filename } = req.params;
+  const safeFilename = path.basename(filename);
+  const dir = getMaterialsDir(subjectKey);
+  const filepath = path.join(dir, safeFilename);
+  if (!fs.existsSync(filepath)) return res.status(404).send('File not found');
+
+  res.sendFile(filepath, { headers: { 'Content-Type': 'application/pdf' } });
 });
 
 // ------------------------------------------------------------------ SPA fallback
