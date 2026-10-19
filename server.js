@@ -96,7 +96,7 @@ CREATE TABLE IF NOT EXISTS lessons (
 CREATE TABLE IF NOT EXISTS lesson_content (
   id         INTEGER PRIMARY KEY AUTOINCREMENT,
   lesson_id  INTEGER NOT NULL REFERENCES lessons(id) ON DELETE CASCADE,
-  type       TEXT NOT NULL CHECK(type IN ('notes','qa','mcq')),
+  type       TEXT NOT NULL CHECK(type IN ('notes','qa','mcq','textbook')),
   content    TEXT NOT NULL DEFAULT '',
   updated_at TEXT DEFAULT (datetime('now')),
   UNIQUE(lesson_id, type)
@@ -190,7 +190,9 @@ function subjectsFromDb() {
         name: lname,
         noteFile: `Lesson_${String(lnum).padStart(2, '0')}_Notes.md`,
         hasQA: !!hasQA,
-        hasMCQ: !!hasMCQ
+        hasMCQ: !!hasMCQ,
+        hasTextbook: true,
+        textbookFile: `Lesson_${String(lnum).padStart(2, '0')}_Textbook.md`
       });
     }
   }
@@ -269,15 +271,25 @@ function contentRoute(type) {
     if (!num) return res.status(400).json({ error: 'Cannot parse lesson number from filename' });
     const lessonId = lessonBySubjectKeyAndNumber(subjectKey, num);
     if (!lessonId) return res.status(404).json({ error: 'Lesson not found' });
-    const content = getContent(lessonId, type);
+    let content = getContent(lessonId, type);
+    if (content === null) {
+      const fallbackDir = path.join(__dirname, 'data', type, subjectKey);
+      const safeFilename = path.basename(filename);
+      const filePath = path.join(fallbackDir, safeFilename);
+      if (fs.existsSync(filePath)) {
+        content = fs.readFileSync(filePath, 'utf-8');
+        try { upsertContent(lessonId, type, content); } catch (_) {}
+      }
+    }
     if (content === null) return res.status(404).json({ error: `No ${type} content for this lesson` });
     res.type('text/plain').send(content);
   };
 }
 
-app.get('/api/notes/:subjectKey/:filename', contentRoute('notes'));
-app.get('/api/qa/:subjectKey/:filename',    contentRoute('qa'));
-app.get('/api/mcq/:subjectKey/:filename',   contentRoute('mcq'));
+app.get('/api/notes/:subjectKey/:filename',    contentRoute('notes'));
+app.get('/api/qa/:subjectKey/:filename',       contentRoute('qa'));
+app.get('/api/mcq/:subjectKey/:filename',      contentRoute('mcq'));
+app.get('/api/textbook/:subjectKey/:filename', contentRoute('textbook'));
 
 // ------------------------------------------------------------------ API: search
 

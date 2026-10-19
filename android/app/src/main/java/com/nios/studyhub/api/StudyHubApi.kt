@@ -35,6 +35,12 @@ interface StudyHubApi {
         @Path("filename") filename: String
     ): ResponseBody
 
+    @GET("api/textbook/{subjectKey}/{filename}")
+    suspend fun getTextbook(
+        @Path("subjectKey") subjectKey: String,
+        @Path("filename") filename: String
+    ): ResponseBody
+
     @GET("api/search")
     suspend fun search(@Query("q") query: String): SearchResponse
 }

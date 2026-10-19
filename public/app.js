@@ -322,6 +322,7 @@
     document.querySelectorAll('.nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.page === pageName));
     document.querySelectorAll('.page').forEach((p) => p.classList.toggle('active', p.id === `page-${pageName}`));
     if (pageName === 'dashboard') renderDashboard();
+    if (pageName === 'textbook') loadTextbookPage();
     if (pageName === 'mindmaps') loadMindMapsPage();
     if (pageName === 'pyqs') loadPyqsPage();
     if (pageName === 'manage') loadManagePage();
@@ -509,6 +510,14 @@
     const downloadBtn = document.getElementById('download-lesson-btn');
     if (downloadBtn) {
       downloadBtn.addEventListener('click', downloadCurrentLesson);
+    }
+    const tbBtn = document.getElementById('reader-open-textbook-btn');
+    if (tbBtn) {
+      tbBtn.addEventListener('click', () => {
+        const num = state.currentLesson ? state.currentLesson.number : 1;
+        navigateTo('textbook');
+        loadTextbookPage(num);
+      });
     }
   }
 
@@ -1421,6 +1430,188 @@
     document.getElementById('reader-subject-select').value = subjectKey;
     populateLessonSelector(subjectKey);
     loadLesson(subjectKey, lesson.number);
+  }
+
+  // ---------------------------------------------------------------
+  // 14B. Official NIOS Textbook Reader
+  // ---------------------------------------------------------------
+  let textbookActiveSubject = null;
+  let textbookActiveLesson = null;
+  let textbookActiveMode = 'formatted'; // 'formatted' | 'pdf'
+
+  async function loadTextbookPage(targetLessonNum = null) {
+    const subjSel = document.getElementById('textbook-subject-select');
+    const lesSel = document.getElementById('textbook-lesson-select');
+    if (!subjSel || !lesSel) return;
+
+    if (subjSel.options.length === 0 && state.subjects.length > 0) {
+      subjSel.innerHTML = state.subjects.map(s => `<option value="${escapeAttr(s.key)}">${escapeHtml(s.name)}</option>`).join('');
+      subjSel.addEventListener('change', () => {
+        populateTextbookLessonSelector(subjSel.value);
+        const subj = state.subjects.find(s => s.key === subjSel.value);
+        if (subj && subj.lessons.length) loadTextbookLesson(subj.key, subj.lessons[0].number);
+      });
+    }
+
+    const currentKey = subjSel.value || (state.subjects[0] ? state.subjects[0].key : 'Economics_Class12');
+    subjSel.value = currentKey;
+
+    populateTextbookLessonSelector(currentKey);
+
+    // Setup mode pills
+    const btnFormatted = document.getElementById('btn-tb-mode-formatted');
+    const btnPdf = document.getElementById('btn-tb-mode-pdf');
+    if (btnFormatted && !btnFormatted.dataset.bound) {
+      btnFormatted.dataset.bound = 'true';
+      btnFormatted.addEventListener('click', () => {
+        textbookActiveMode = 'formatted';
+        btnFormatted.classList.add('active');
+        if (btnPdf) btnPdf.classList.remove('active');
+        document.getElementById('textbook-formatted-wrap').style.display = 'grid';
+        document.getElementById('textbook-pdf-wrap').style.display = 'none';
+      });
+    }
+    if (btnPdf && !btnPdf.dataset.bound) {
+      btnPdf.dataset.bound = 'true';
+      btnPdf.addEventListener('click', () => {
+        textbookActiveMode = 'pdf';
+        btnPdf.classList.add('active');
+        if (btnFormatted) btnFormatted.classList.remove('active');
+        document.getElementById('textbook-formatted-wrap').style.display = 'none';
+        document.getElementById('textbook-pdf-wrap').style.display = 'flex';
+        updateTextbookPdf(currentKey, parseInt(lesSel.value, 10));
+      });
+    }
+
+    // Switch to notes button
+    const btnNotes = document.getElementById('btn-textbook-notes');
+    if (btnNotes && !btnNotes.dataset.bound) {
+      btnNotes.dataset.bound = 'true';
+      btnNotes.addEventListener('click', () => {
+        const num = parseInt(lesSel.value, 10);
+        navigateTo('reader');
+        const sSel = document.getElementById('reader-subject-select');
+        if (sSel) sSel.value = currentKey;
+        loadLesson(currentKey, num);
+      });
+    }
+
+    const chosenNum = targetLessonNum || parseInt(lesSel.value, 10) || 1;
+    lesSel.value = chosenNum;
+    await loadTextbookLesson(currentKey, chosenNum);
+  }
+
+  function populateTextbookLessonSelector(subjectKey) {
+    const lesSel = document.getElementById('textbook-lesson-select');
+    if (!lesSel) return;
+    const subj = state.subjects.find(s => s.key === subjectKey);
+    if (!subj) { lesSel.innerHTML = ''; return; }
+
+    lesSel.innerHTML = subj.lessons.map(l => {
+      const bookLabel = l.number <= 17 ? 'Book 1' : 'Book 2';
+      return `<option value="${l.number}">[${bookLabel}] Ch ${l.number}: ${escapeHtml(l.name)}</option>`;
+    }).join('');
+
+    lesSel.onchange = () => {
+      loadTextbookLesson(subjectKey, parseInt(lesSel.value, 10));
+    };
+  }
+
+  async function loadTextbookLesson(subjectKey, lessonNumber) {
+    textbookActiveSubject = subjectKey;
+    textbookActiveLesson = lessonNumber;
+
+    const bookBadge = document.getElementById('textbook-book-badge');
+    const isBook1 = lessonNumber <= 17;
+    if (bookBadge) {
+      bookBadge.textContent = isBook1 ? 'Book 1 (Lessons 1–17)' : 'Book 2 (Lessons 18–29)';
+    }
+
+    const articleEl = document.getElementById('textbook-article');
+    const tocEl = document.getElementById('textbook-toc-list');
+    if (articleEl) articleEl.innerHTML = '<p class="muted">Loading official textbook chapter…</p>';
+    if (tocEl) tocEl.innerHTML = '<li class="muted small">Loading outline…</li>';
+
+    updateTextbookPdf(subjectKey, lessonNumber);
+
+    try {
+      const numStr = String(lessonNumber).padStart(2, '0');
+      const filename = `Lesson_${numStr}_Textbook.md`;
+      const res = await fetch(`/api/textbook/${encodeURIComponent(subjectKey)}/${encodeURIComponent(filename)}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const md = await res.text();
+
+      const withMath = parseMathExpressions(md);
+      const html = window.marked ? window.marked.parse(withMath) : withMath;
+      articleEl.innerHTML = html;
+
+      buildTextbookOutline(articleEl, tocEl);
+
+    } catch (err) {
+      if (articleEl) {
+        articleEl.innerHTML = `<div class="card" style="border-left:4px solid var(--danger);">
+          <h3>Could not load textbook chapter</h3>
+          <p class="muted">${escapeHtml(err.message)}</p>
+          <button class="btn btn-primary" onclick="loadTextbookLesson('${escapeAttr(subjectKey)}', ${lessonNumber})">Retry</button>
+        </div>`;
+      }
+    }
+  }
+
+  function updateTextbookPdf(subjectKey, lessonNumber) {
+    const isBook1 = lessonNumber <= 17;
+    const pdfFilename = isBook1 ? 'Economics_Book_1_Official.pdf' : 'Economics_Book_2_Official.pdf';
+    const pdfUrl = `/api/materials/view/${encodeURIComponent(subjectKey)}/${encodeURIComponent(pdfFilename)}`;
+    const pdfIframe = document.getElementById('textbook-pdf-iframe');
+    const pdfTitle = document.getElementById('textbook-pdf-title');
+    const btnNewTab = document.getElementById('btn-textbook-pdf-newtab');
+    const btnDownload = document.getElementById('btn-textbook-pdf-download');
+
+    if (pdfIframe && pdfIframe.src !== window.location.origin + pdfUrl) {
+      pdfIframe.src = pdfUrl;
+    }
+    if (pdfTitle) {
+      pdfTitle.textContent = isBook1 
+        ? 'Official NIOS Economics Book 1 (Modules I – IV, Lessons 1 to 17)'
+        : 'Official NIOS Economics Book 2 (Modules V – IX, Lessons 18 to 29)';
+    }
+    if (btnNewTab) btnNewTab.href = pdfUrl;
+    if (btnDownload) {
+      btnDownload.href = pdfUrl;
+      btnDownload.download = pdfFilename;
+    }
+  }
+
+  function buildTextbookOutline(articleEl, tocEl) {
+    if (!articleEl || !tocEl) return;
+    const headings = articleEl.querySelectorAll('h2, h3, h4');
+    if (!headings.length) {
+      tocEl.innerHTML = '<li class="muted small">No section headings found.</li>';
+      return;
+    }
+
+    let tocHtml = '';
+    headings.forEach((h, idx) => {
+      const id = 'tb-sec-' + idx;
+      h.id = id;
+      const text = h.textContent.trim();
+      const levelClass = h.tagName.toLowerCase() === 'h2' ? 'tb-toc-h2' : (h.tagName.toLowerCase() === 'h3' ? 'tb-toc-h3' : 'tb-toc-h4');
+      tocHtml += `<li class="${levelClass}"><a href="#${id}" class="tb-toc-link">${escapeHtml(text)}</a></li>`;
+    });
+    tocEl.innerHTML = tocHtml;
+
+    tocEl.querySelectorAll('.tb-toc-link').forEach(link => {
+      link.addEventListener('click', (e) => {
+        e.preventDefault();
+        const targetId = link.getAttribute('href').slice(1);
+        const targetEl = document.getElementById(targetId);
+        if (targetEl) {
+          targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          tocEl.querySelectorAll('.tb-toc-link').forEach(l => l.classList.remove('active'));
+          link.classList.add('active');
+        }
+      });
+    });
   }
 
   // ---------------------------------------------------------------

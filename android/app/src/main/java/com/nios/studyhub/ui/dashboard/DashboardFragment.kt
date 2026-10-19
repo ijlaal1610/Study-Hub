@@ -45,12 +45,16 @@ class DashboardFragment : Fragment() {
         b.btnAdd5.setOnClickListener  { vm.addStudyMinutes(5) }
         b.btnAdd15.setOnClickListener { vm.addStudyMinutes(15) }
 
+        b.tvError.setOnClickListener {
+            startActivity(android.content.Intent(requireContext(), com.nios.studyhub.SetupActivity::class.java))
+        }
+
         vm.subjects.observe(viewLifecycleOwner) { state ->
             when (state) {
                 is UiState.Loading -> b.progressSubjects.visibility = View.VISIBLE
                 is UiState.Error   -> {
                     b.progressSubjects.visibility = View.GONE
-                    b.tvError.text = state.message
+                    b.tvError.text = "${state.message}\n\n👉 Tap here to change or re-enter server URL"
                     b.tvError.visibility = View.VISIBLE
                 }
                 is UiState.Success -> {

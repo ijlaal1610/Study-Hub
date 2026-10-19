@@ -8,3 +8,6 @@ public/downloads/
 *_catalog.json
 download_mvs_*.py
 check_slides.py
+build_textbook.py
+test_*.py
+test_*.md

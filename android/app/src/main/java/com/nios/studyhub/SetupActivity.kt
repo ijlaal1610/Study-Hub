@@ -29,7 +29,13 @@ class SetupActivity : AppCompatActivity() {
     private fun attempt(prefs: Prefs) {
         val raw = b.etServerUrl.text.toString().trim()
         if (raw.isEmpty()) { showError("Enter your server URL."); return }
-        val url = if (!raw.startsWith("http")) "http://$raw" else raw
+        val clean = raw.removeSuffix("/")
+        val url = when {
+            clean.startsWith("https://", ignoreCase = true) -> clean
+            clean.startsWith("http://", ignoreCase = true) -> clean
+            clean.contains("lumeza.in", ignoreCase = true) -> "https://$clean"
+            else -> "https://$clean"
+        }
         prefs.serverUrl = url
         startActivity(Intent(this, MainActivity::class.java))
         finish()
