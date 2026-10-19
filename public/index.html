@@ -411,6 +411,7 @@
       <div class="manage-subnav-pills" style="display:flex; gap:8px;">
         <button class="manage-tab-btn active" id="btn-manage-tab-editor" data-subtab="editor"><i class="fa-solid fa-pen-to-square"></i> Content &amp; Lessons</button>
         <button class="manage-tab-btn" id="btn-manage-tab-offline" data-subtab="offline"><i class="fa-solid fa-hard-drive"></i> Offline Storage &amp; Downloads</button>
+        <button class="manage-tab-btn" id="btn-manage-tab-ai" data-subtab="ai"><i class="fa-solid fa-brain"></i> AI Models &amp; Engine</button>
       </div>
       <div id="manage-offline-quick-stat" class="muted small" style="font-weight:500;">
         <i class="fa-solid fa-circle-check" style="color:var(--accent);"></i> In-App Storage
@@ -488,6 +489,7 @@
               <div class="pdf-result-header">
                 <span id="pdf-result-meta"></span>
                 <div class="pdf-result-actions">
+                  <button id="btn-ai-auto-build" class="ai-btn-action" title="AI generates Notes, Q&amp;A, and MCQs all in 1 click" style="background:var(--accent); color:#fff; border:none; padding:5px 12px; border-radius:4px; font-weight:600; cursor:pointer;"><i class="fa-solid fa-wand-magic-sparkles"></i> AI Auto-Build</button>
                   <button id="pdf-paste-notes" title="Paste into Notes editor">→ Notes</button>
                   <button id="pdf-paste-qa"    title="Paste into Q&A editor">→ Q&amp;A</button>
                   <button id="pdf-paste-mcq"   title="Paste into MCQ editor">→ MCQ</button>
@@ -580,6 +582,99 @@
         </div>
       </div>
     </div>
+
+    <!-- Sub-tab 3: AI Engine & Models Configuration -->
+    <div id="manage-ai-view" style="display:none; padding:24px 20px; max-width:860px; margin:0 auto; width:100%; overflow-y:auto;">
+      <div class="card" style="margin-bottom:20px; border-left:4px solid var(--accent);">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:12px;">
+          <div>
+            <h3 style="margin:0 0 6px 0; display:flex; align-items:center; gap:8px;">
+              <i class="fa-solid fa-brain" style="color:var(--accent);"></i> AI Study Engine Configuration
+            </h3>
+            <p class="muted small" style="margin:0;">
+              Power the Subjective Answer Grader, Micro-Tutor, and 1-Click Lesson Builder with your preferred AI backend.
+            </p>
+          </div>
+          <div id="ai-status-indicator" style="display:flex; align-items:center; gap:6px; font-size:0.85rem; padding:4px 10px; border-radius:20px; background:var(--bg-elevated); border:1px solid var(--border);">
+            <i class="fa-solid fa-circle" style="color:var(--accent); font-size:0.6rem;"></i> <span id="ai-status-text">Ready</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="display:flex; flex-direction:column; gap:16px;">
+        <div class="form-group" style="display:flex; flex-direction:column; gap:6px;">
+          <label style="font-weight:600; font-size:0.9rem;">AI Provider</label>
+          <select id="ai-provider-select" style="padding:10px 12px; border-radius:6px; border:1px solid var(--border); background:var(--bg); color:var(--text); font-size:0.95rem;">
+            <option value="nvidia">NVIDIA NIM (Active &amp; Pre-configured)</option>
+            <option value="gemini">Google Gemini (AI Studio)</option>
+            <option value="openai">OpenAI (ChatGPT / GPT-4o)</option>
+            <option value="deepseek">DeepSeek (V3 / R1)</option>
+            <option value="groq">Groq (Ultra-Fast Llama 3)</option>
+            <option value="custom">Custom / Ollama / Local LLM</option>
+          </select>
+          <small class="muted" id="ai-provider-desc">High-performance NVIDIA NIM inference running LLaMA 3.2.</small>
+        </div>
+
+        <div class="form-group" style="display:flex; flex-direction:column; gap:6px;">
+          <label style="font-weight:600; font-size:0.9rem;">Model Name</label>
+          <div style="display:flex; gap:8px;">
+            <select id="ai-model-preset" style="flex:1; padding:10px 12px; border-radius:6px; border:1px solid var(--border); background:var(--bg); color:var(--text); font-size:0.95rem;">
+              <!-- Populated dynamically -->
+            </select>
+            <input type="text" id="ai-model-custom" placeholder="Or enter custom model ID" style="flex:1; display:none; padding:10px 12px; border-radius:6px; border:1px solid var(--border); background:var(--bg); color:var(--text); font-size:0.95rem;">
+            <button id="ai-model-toggle-btn" class="ghost small-btn" title="Toggle custom model input" style="padding:0 12px;"><i class="fa-solid fa-pen"></i></button>
+          </div>
+        </div>
+
+        <div class="form-group" style="display:flex; flex-direction:column; gap:6px;">
+          <label style="font-weight:600; font-size:0.9rem;">API Key</label>
+          <div style="display:flex; gap:8px;">
+            <input type="password" id="ai-api-key" placeholder="Enter API key" style="flex:1; padding:10px 12px; border-radius:6px; border:1px solid var(--border); background:var(--bg); color:var(--text); font-size:0.95rem;">
+            <button id="ai-key-toggle-btn" class="ghost small-btn" title="Show/hide key" style="padding:0 12px;"><i class="fa-solid fa-eye"></i></button>
+          </div>
+          <small class="muted" id="ai-key-hint">API key is securely stored in local SQLite database on the server.</small>
+        </div>
+
+        <div class="form-group" style="display:flex; flex-direction:column; gap:6px;">
+          <label style="font-weight:600; font-size:0.9rem;">API Base URL</label>
+          <input type="text" id="ai-base-url" placeholder="https://..." style="padding:10px 12px; border-radius:6px; border:1px solid var(--border); background:var(--bg); color:var(--text); font-size:0.95rem;">
+          <small class="muted">Standard OpenAI-compatible endpoint. Pre-filled automatically per provider.</small>
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-top:8px; padding-top:14px; border-top:1px solid var(--border);">
+          <div style="display:flex; align-items:center; gap:10px;">
+            <button id="btn-ai-test-connection" class="ghost" style="display:inline-flex; align-items:center; gap:6px; padding:8px 16px; border-radius:6px; border:1px solid var(--border); cursor:pointer;">
+              <i class="fa-solid fa-bolt"></i> Test Connection
+            </button>
+            <span id="ai-test-result" style="display:inline-flex; align-items:center; font-size:0.85rem;"></span>
+          </div>
+          <button id="btn-ai-save-config" class="btn btn-primary" style="display:inline-flex; align-items:center; gap:6px; padding:9px 20px; border-radius:6px; font-weight:600; background:var(--accent); color:#fff; border:none; cursor:pointer;">
+            <i class="fa-solid fa-floppy-disk"></i> Save Configuration
+          </button>
+        </div>
+      </div>
+
+      <!-- Feature Capabilities Card -->
+      <div class="card" style="margin-top:20px; background:var(--bg-elevated);">
+        <h4 style="margin:0 0 12px 0; font-size:0.95rem; display:flex; align-items:center; gap:8px;">
+          <i class="fa-solid fa-wand-magic-sparkles" style="color:var(--accent);"></i> Active AI Study Hub Capabilities
+        </h4>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:12px;">
+          <div style="padding:12px; border:1px solid var(--border); border-radius:6px; background:var(--bg);">
+            <div style="font-weight:600; margin-bottom:4px; font-size:0.85rem;"><i class="fa-solid fa-graduation-cap" style="color:var(--accent);"></i> Subjective Grader</div>
+            <p class="muted small" style="margin:0;">Evaluates your typed practice answers against board marking schemes, gives score out of 4, lists missing terms, and suggests full-mark examiner tips.</p>
+          </div>
+          <div style="padding:12px; border:1px solid var(--border); border-radius:6px; background:var(--bg);">
+            <div style="font-weight:600; margin-bottom:4px; font-size:0.85rem;"><i class="fa-solid fa-lightbulb" style="color:var(--accent);"></i> Notes Micro-Tutor</div>
+            <p class="muted small" style="margin:0;">Select any text or formula in your notes to pop up a 2-sentence simplified explanation or intuitive real-world analogy.</p>
+          </div>
+          <div style="padding:12px; border:1px solid var(--border); border-radius:6px; background:var(--bg);">
+            <div style="font-weight:600; margin-bottom:4px; font-size:0.85rem;"><i class="fa-solid fa-file-circle-check" style="color:var(--accent);"></i> 1-Click Lesson Ingestion</div>
+            <p class="muted small" style="margin:0;">Transforms raw textbook PDF text into rich Markdown notes, bold flashcards, 8-10 Q&amp;As, and 10 MCQs in under 30 seconds.</p>
+          </div>
+        </div>
+      </div>
+    </div>
   </section>
 
   <!-- ============ PAGE 6: GUIDE ============ -->
@@ -599,6 +694,28 @@
   <button data-color="green" class="swatch green" title="Green"></button>
   <button data-color="pink" class="swatch pink" title="Pink"></button>
   <button data-color="clear" class="swatch clear" title="Remove highlight"><i class="fa-solid fa-eraser"></i></button>
+  <div class="tooltip-sep"></div>
+  <button id="btn-ai-explain" class="tooltip-ai-btn" title="Explain simply in 2 sentences"><i class="fa-solid fa-lightbulb"></i> Explain</button>
+  <button id="btn-ai-analogy" class="tooltip-ai-btn" title="Intuitive real-world analogy"><i class="fa-solid fa-wand-magic-sparkles"></i> Analogy</button>
+</div>
+
+<!-- Micro-Tutor Popover -->
+<div id="micro-tutor-popover" class="micro-tutor-popover" style="display:none;">
+  <div class="micro-tutor-header">
+    <div style="display:flex; align-items:center; gap:8px;">
+      <i class="fa-solid fa-wand-magic-sparkles" style="color:var(--accent);"></i>
+      <strong id="micro-tutor-heading">Micro-Tutor</strong>
+    </div>
+    <button class="icon-btn" id="btn-close-micro-tutor" title="Close" style="border:none; background:transparent; font-size:1.2rem; line-height:1; cursor:pointer; color:var(--muted);">&times;</button>
+  </div>
+  <div class="micro-tutor-term" id="micro-tutor-term"></div>
+  <div class="micro-tutor-body" id="micro-tutor-body">
+    <p class="muted small"><i class="fa-solid fa-spinner fa-spin"></i> Consulting AI tutor…</p>
+  </div>
+  <div class="micro-tutor-footer">
+    <button class="ghost small-btn" id="btn-copy-micro-tutor"><i class="fa-solid fa-copy"></i> Copy</button>
+    <button class="small-btn btn-primary" id="btn-dismiss-micro-tutor" style="background:var(--accent); color:#fff; border:none; padding:4px 12px; border-radius:4px; cursor:pointer;">Got it!</button>
+  </div>
 </div>
 
 

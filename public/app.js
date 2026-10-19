@@ -979,6 +979,69 @@
         window.getSelection().removeAllRanges();
       });
     });
+
+    // Micro-Tutor handlers
+    const popover = document.getElementById('micro-tutor-popover');
+    const popoverTerm = document.getElementById('micro-tutor-term');
+    const popoverBody = document.getElementById('micro-tutor-body');
+    const popoverHeading = document.getElementById('micro-tutor-heading');
+
+    async function triggerMicroTutor(mode) {
+      if (!pendingSelectionText) return;
+      const textToExplain = pendingSelectionText;
+      tooltip.style.display = 'none';
+
+      popoverHeading.innerHTML = mode === 'analogy' 
+        ? '<i class="fa-solid fa-wand-magic-sparkles" style="color:var(--accent);"></i> Real-World Analogy'
+        : '<i class="fa-solid fa-lightbulb" style="color:var(--accent);"></i> Simplified Explanation';
+
+      popoverTerm.textContent = `"${textToExplain}"`;
+      popoverBody.innerHTML = '<p class="muted small"><i class="fa-solid fa-spinner fa-spin" style="color:var(--accent);"></i> Consulting AI tutor…</p>';
+      
+      const tooltipTop = parseFloat(tooltip.style.top) || 120;
+      const tooltipLeft = parseFloat(tooltip.style.left) || 100;
+      popover.style.display = 'flex';
+      popover.style.top = `${Math.max(10, tooltipTop + 36)}px`;
+      popover.style.left = `${Math.min(window.innerWidth - 330, Math.max(12, tooltipLeft - 100))}px`;
+
+      try {
+        const activeSubj = state.subjects[state.selectedSubjectIndex];
+        const activeLesson = activeSubj?.lessons[state.selectedLessonIndex];
+        const context = activeLesson ? `${activeSubj?.name} - ${activeLesson.name}` : '';
+        const res = await fetch(API_BASE + '/api/ai/simplify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: textToExplain, context, mode })
+        });
+        if (!res.ok) {
+          const e = await res.json().catch(() => ({}));
+          throw new Error(e.error || `HTTP ${res.status}`);
+        }
+        const data = await res.json();
+        const withMath = parseMathExpressions(data.result || '');
+        popoverBody.innerHTML = window.marked ? window.marked.parse(withMath) : escapeHtml(data.result);
+      } catch (err) {
+        popoverBody.innerHTML = `<p class="muted small" style="color:var(--danger, #ef4444);"><i class="fa-solid fa-triangle-exclamation"></i> AI Tutor unavailable (${escapeHtml(err.message)}). Please check internet connection.</p>`;
+      }
+    }
+
+    document.getElementById('btn-ai-explain')?.addEventListener('click', () => triggerMicroTutor('explain'));
+    document.getElementById('btn-ai-analogy')?.addEventListener('click', () => triggerMicroTutor('analogy'));
+    document.getElementById('btn-close-micro-tutor')?.addEventListener('click', () => { popover.style.display = 'none'; });
+    document.getElementById('btn-dismiss-micro-tutor')?.addEventListener('click', () => { popover.style.display = 'none'; });
+    document.getElementById('btn-copy-micro-tutor')?.addEventListener('click', () => {
+      if (popoverBody) {
+        navigator.clipboard.writeText(popoverBody.innerText).then(() => {
+          showToast('Explanation copied');
+        }).catch(() => {});
+      }
+    });
+
+    document.addEventListener('mousedown', (e) => {
+      if (popover && !popover.contains(e.target) && !tooltip.contains(e.target)) {
+        popover.style.display = 'none';
+      }
+    });
   }
 
   function addHighlight(text, color) {
@@ -1197,7 +1260,10 @@
       item.innerHTML = `
         <div class="qa-question"><strong>Q${idx + 1}.</strong> ${escapeHtml(pair.question).replace(/\n/g, '<br>')}</div>
         <textarea class="recall-draft-input" placeholder="Write your answer from memory before revealing..."></textarea>
-        <button class="reveal-btn">Reveal &amp; Compare</button>
+        <div class="qa-btn-row">
+          <button class="reveal-btn"><i class="fa-solid fa-eye"></i> Reveal &amp; Compare</button>
+          <button class="ai-grade-btn"><i class="fa-solid fa-wand-magic-sparkles"></i> Grade with AI</button>
+        </div>
         <div class="qa-compare" style="display:none;">
           <div class="qa-compare-col">
             <h5>Your draft</h5>
@@ -1208,15 +1274,18 @@
             <div class="qa-model-display"></div>
           </div>
         </div>
+        <div class="ai-grade-container" style="display:none;"></div>
       `;
 
       const textarea = item.querySelector('.recall-draft-input');
       const revealBtn = item.querySelector('.reveal-btn');
+      const aiGradeBtn = item.querySelector('.ai-grade-btn');
       const compareBlock = item.querySelector('.qa-compare');
       const draftDisplay = item.querySelector('.qa-draft-display');
       const modelDisplay = item.querySelector('.qa-model-display');
+      const gradeContainer = item.querySelector('.ai-grade-container');
 
-      revealBtn.addEventListener('click', () => {
+      function revealComparison() {
         draftDisplay.textContent = textarea.value.trim() || '(left blank)';
         textarea.style.display = 'none';
         revealBtn.style.display = 'none';
@@ -1225,10 +1294,111 @@
         const html = window.marked ? window.marked.parse(withMath) : escapeHtml(pair.answer).replace(/\n/g, '<br>');
         modelDisplay.innerHTML = html;
         compareBlock.style.display = 'grid';
+      }
+
+      revealBtn.addEventListener('click', revealComparison);
+
+      aiGradeBtn.addEventListener('click', async () => {
+        const userText = textarea.value.trim();
+        if (!userText) {
+          alert('Please write your answer draft first so the AI examiner can evaluate your response.');
+          textarea.focus();
+          return;
+        }
+
+        revealComparison();
+        gradeContainer.style.display = 'block';
+        gradeContainer.innerHTML = `
+          <div class="ai-grade-card" style="align-items:center; justify-content:center; padding:16px;">
+            <span class="muted small" style="display:flex; align-items:center; gap:8px;">
+              <i class="fa-solid fa-spinner fa-spin" style="color:var(--accent);"></i> Evaluating answer against board marking criteria…
+            </span>
+          </div>
+        `;
+        aiGradeBtn.disabled = true;
+
+        try {
+          const res = await fetch(API_BASE + '/api/ai/grade', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              question: pair.question,
+              modelAnswer: pair.answer,
+              userAnswer: userText,
+              maxMarks: 4
+            })
+          });
+          if (!res.ok) {
+            const errJson = await res.json().catch(() => ({}));
+            throw new Error(errJson.error || `HTTP ${res.status}`);
+          }
+          const evalData = await res.json();
+          renderAiEvaluation(gradeContainer, evalData);
+        } catch (err) {
+          gradeContainer.innerHTML = `
+            <div class="ai-grade-card" style="border-left:3px solid var(--danger, #ef4444);">
+              <p class="muted small" style="margin:0;">
+                <i class="fa-solid fa-triangle-exclamation" style="color:var(--danger, #ef4444);"></i> 
+                <strong>AI Grader Unavailable:</strong> ${escapeHtml(err.message || 'Offline')}. 
+                Compare your draft with the model answer above.
+              </p>
+            </div>
+          `;
+        } finally {
+          aiGradeBtn.disabled = false;
+        }
       });
 
       wrap.appendChild(item);
     });
+  }
+
+  function renderAiEvaluation(container, d) {
+    let verdictClass = 'good-attempt';
+    const v = (d.verdict || '').toLowerCase();
+    if (v.includes('full')) verdictClass = 'full-marks';
+    else if (v.includes('good')) verdictClass = 'good-attempt';
+    else if (v.includes('partial')) verdictClass = 'partial';
+    else if (v.includes('need') || v.includes('incorrect') || v.includes('incomplete')) verdictClass = 'needs-work';
+
+    const coveredHtml = (d.key_points_covered || []).map(p => 
+      `<span class="ai-tag-item covered"><i class="fa-solid fa-check"></i> ${escapeHtml(p)}</span>`
+    ).join('');
+
+    const missingHtml = (d.missing_points || []).map(p => 
+      `<span class="ai-tag-item missing"><i class="fa-solid fa-xmark"></i> ${escapeHtml(p)}</span>`
+    ).join('');
+
+    container.innerHTML = `
+      <div class="ai-grade-card">
+        <div class="ai-grade-header">
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span class="ai-score-pill"><i class="fa-solid fa-award"></i> ${d.score} / ${d.maxMarks || 4} Marks</span>
+            <span class="ai-verdict-pill ${verdictClass}">${escapeHtml(d.verdict || 'Evaluated')}</span>
+          </div>
+          <small class="muted" style="font-size:0.75rem;">Senior Board Examiner Marking</small>
+        </div>
+        <p class="ai-grade-feedback">${escapeHtml(d.feedback || '')}</p>
+        ${coveredHtml ? `
+          <div class="ai-tags-section">
+            <span class="ai-tags-title">Concepts Captured</span>
+            <div class="ai-tag-list">${coveredHtml}</div>
+          </div>
+        ` : ''}
+        ${missingHtml ? `
+          <div class="ai-tags-section">
+            <span class="ai-tags-title">Missing Keywords &amp; Concepts</span>
+            <div class="ai-tag-list">${missingHtml}</div>
+          </div>
+        ` : ''}
+        ${d.examiner_tip ? `
+          <div class="ai-tip-box">
+            <i class="fa-solid fa-lightbulb"></i>
+            <div><strong>Examiner Tip for Full Marks:</strong> ${escapeHtml(d.examiner_tip)}</div>
+          </div>
+        ` : ''}
+      </div>
+    `;
   }
 
   function parseQAMarkdown(raw) {
@@ -2468,30 +2638,38 @@
         }
       });
     });
-    // Manage subtabs: Editor vs Offline Storage
+    // Manage subtabs: Editor vs Offline Storage vs AI Engine
     const btnEditorTab = document.getElementById('btn-manage-tab-editor');
     const btnOfflineTab = document.getElementById('btn-manage-tab-offline');
+    const btnAiTab = document.getElementById('btn-manage-tab-ai');
     const editorView = document.getElementById('manage-editor-view');
     const offlineView = document.getElementById('manage-offline-view');
+    const aiView = document.getElementById('manage-ai-view');
+
+    function switchManageSubtab(tab) {
+      if (btnEditorTab) btnEditorTab.classList.toggle('active', tab === 'editor');
+      if (btnOfflineTab) btnOfflineTab.classList.toggle('active', tab === 'offline');
+      if (btnAiTab) btnAiTab.classList.toggle('active', tab === 'ai');
+
+      if (editorView) editorView.style.display = tab === 'editor' ? 'flex' : 'none';
+      if (offlineView) offlineView.style.display = tab === 'offline' ? 'block' : 'none';
+      if (aiView) aiView.style.display = tab === 'ai' ? 'block' : 'none';
+
+      if (tab === 'offline') renderOfflineStorageManager();
+      if (tab === 'ai') loadAiConfigPanel();
+    }
 
     if (btnEditorTab && !btnEditorTab.dataset.bound) {
       btnEditorTab.dataset.bound = 'true';
-      btnEditorTab.addEventListener('click', () => {
-        btnEditorTab.classList.add('active');
-        if (btnOfflineTab) btnOfflineTab.classList.remove('active');
-        if (editorView) editorView.style.display = 'flex';
-        if (offlineView) offlineView.style.display = 'none';
-      });
+      btnEditorTab.addEventListener('click', () => switchManageSubtab('editor'));
     }
     if (btnOfflineTab && !btnOfflineTab.dataset.bound) {
       btnOfflineTab.dataset.bound = 'true';
-      btnOfflineTab.addEventListener('click', () => {
-        btnOfflineTab.classList.add('active');
-        if (btnEditorTab) btnEditorTab.classList.remove('active');
-        if (editorView) editorView.style.display = 'none';
-        if (offlineView) offlineView.style.display = 'block';
-        renderOfflineStorageManager();
-      });
+      btnOfflineTab.addEventListener('click', () => switchManageSubtab('offline'));
+    }
+    if (btnAiTab && !btnAiTab.dataset.bound) {
+      btnAiTab.dataset.bound = 'true';
+      btnAiTab.addEventListener('click', () => switchManageSubtab('ai'));
     }
 
     window.addEventListener('offline-storage-updated', () => {
@@ -3033,6 +3211,73 @@
     document.getElementById('pdf-paste-notes').addEventListener('click', () => pasteExtractedTo('notes'));
     document.getElementById('pdf-paste-qa')   .addEventListener('click', () => pasteExtractedTo('qa'));
     document.getElementById('pdf-paste-mcq')  .addEventListener('click', () => pasteExtractedTo('mcq'));
+
+    const btnAutoBuild = document.getElementById('btn-ai-auto-build');
+    if (btnAutoBuild) {
+      btnAutoBuild.addEventListener('click', async () => {
+        const rawText = extracted.value.trim();
+        if (!rawText) {
+          alert('Please upload a PDF or type text into the box first.');
+          return;
+        }
+
+        const subj = manage.subjects.find(s => s.id === manage.selectedSubjectId);
+        const lesson = findManageLesson(manage.selectedLessonId);
+
+        const oldText = btnAutoBuild.innerHTML;
+        btnAutoBuild.disabled = true;
+        btnAutoBuild.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Generating 3-Part Package…';
+
+        const saveStatus = document.getElementById('editor-save-status');
+        if (saveStatus) {
+          saveStatus.style.color = 'var(--accent)';
+          saveStatus.innerHTML = '<i class="fa-solid fa-wand-magic-sparkles"></i> AI is authoring comprehensive Notes, bold flashcards, model Q&amp;As, and MCQ quizzes…';
+        }
+
+        try {
+          const res = await fetch(API_BASE + '/api/ai/generate-chapter', {
+            method: 'POST',
+            headers: getAdminHeaders(),
+            body: JSON.stringify({
+              rawText,
+              subjectName: subj ? subj.name : '',
+              lessonName: lesson ? lesson.name : '',
+              lessonNumber: lesson ? lesson.number : 1
+            })
+          });
+          if (!res.ok) {
+            const e = await res.json().catch(() => ({}));
+            throw new Error(e.error || `HTTP ${res.status}`);
+          }
+          const pkg = await res.json();
+          if (pkg.notes) document.getElementById('editor-notes').value = pkg.notes;
+          if (pkg.qa) document.getElementById('editor-qa').value = pkg.qa;
+          if (pkg.mcq) document.getElementById('editor-mcq').value = pkg.mcq;
+
+          const chkQa = document.getElementById('editor-has-qa');
+          const chkMcq = document.getElementById('editor-has-mcq');
+          if (chkQa && pkg.qa) chkQa.checked = true;
+          if (chkMcq && pkg.mcq) chkMcq.checked = true;
+          saveMetaFlags();
+
+          switchEditorTab('notes');
+          if (saveStatus) {
+            saveStatus.style.color = 'var(--accent)';
+            saveStatus.innerHTML = '<i class="fa-solid fa-circle-check"></i> ✨ AI study package generated! Notes, Q&amp;A, and MCQs populated. Click "Save" on each tab.';
+          }
+          showToast('AI Study Package generated successfully!');
+        } catch (err) {
+          if (saveStatus) {
+            saveStatus.style.color = 'var(--danger, #ef4444)';
+            saveStatus.textContent = `AI Generation failed: ${err.message}`;
+          }
+          alert(`AI Generation failed: ${err.message}`);
+        } finally {
+          btnAutoBuild.disabled = false;
+          btnAutoBuild.innerHTML = oldText;
+        }
+      });
+    }
     document.getElementById('pdf-clear').addEventListener('click', () => {
       result.style.display = 'none';
       dropZone.style.display = 'flex';
@@ -3129,6 +3374,199 @@
       guideLoaded = true;
     } catch (err) {
       container.innerHTML = '<p class="muted">Could not load guide.</p>';
+    }
+  }
+
+  // ---------------------------------------------------------------
+  // 19. AI Engine & Configuration Panel
+  // ---------------------------------------------------------------
+  function getAdminHeaders() {
+    const key = localStorage.getItem('study_hub_admin_key') || '0786';
+    return {
+      'Content-Type': 'application/json',
+      'x-api-key': key
+    };
+  }
+
+  let aiConfigData = null;
+  async function loadAiConfigPanel() {
+    const providerSelect = document.getElementById('ai-provider-select');
+    const modelPreset = document.getElementById('ai-model-preset');
+    const modelCustom = document.getElementById('ai-model-custom');
+    const modelToggleBtn = document.getElementById('ai-model-toggle-btn');
+    const apiKeyInput = document.getElementById('ai-api-key');
+    const keyToggleBtn = document.getElementById('ai-key-toggle-btn');
+    const baseUrlInput = document.getElementById('ai-base-url');
+    const statusText = document.getElementById('ai-status-text');
+    const testBtn = document.getElementById('btn-ai-test-connection');
+    const testResult = document.getElementById('ai-test-result');
+    const saveBtn = document.getElementById('btn-ai-save-config');
+    const providerDesc = document.getElementById('ai-provider-desc');
+
+    if (!providerSelect) return;
+
+    try {
+      const res = await fetch(API_BASE + '/api/ai/config');
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      aiConfigData = await res.json();
+    } catch (err) {
+      console.warn('Could not load AI config:', err);
+      return;
+    }
+
+    const { provider, model, baseUrl, keyMasked, providers } = aiConfigData;
+
+    providerSelect.value = provider || 'nvidia';
+    if (baseUrlInput) baseUrlInput.value = baseUrl || '';
+    if (apiKeyInput) {
+      apiKeyInput.value = '';
+      apiKeyInput.placeholder = keyMasked ? `Saved (${keyMasked}) — enter new key to change` : 'Enter API Key';
+    }
+
+    function updateModelsDropdown() {
+      const p = providerSelect.value;
+      const meta = providers[p] || {};
+      const models = meta.models || [];
+      if (modelPreset) {
+        modelPreset.innerHTML = models.map(m => `<option value="${escapeAttr(m.id)}">${escapeHtml(m.name)}</option>`).join('');
+        const hasPreset = models.some(m => m.id === model);
+        if (hasPreset) {
+          modelPreset.value = model;
+          modelPreset.style.display = 'block';
+          if (modelCustom) modelCustom.style.display = 'none';
+        } else {
+          if (modelCustom) {
+            modelCustom.value = model || '';
+            modelCustom.style.display = 'block';
+          }
+          modelPreset.style.display = 'none';
+        }
+      }
+      if (providerDesc) {
+        if (p === 'nvidia') providerDesc.textContent = 'High-performance NVIDIA NIM inference (Llama 3.2 11B/90B) with low latency.';
+        else if (p === 'gemini') providerDesc.textContent = 'Google Gemini via Google AI Studio API with massive context and speed.';
+        else if (p === 'openai') providerDesc.textContent = 'OpenAI flagship GPT-4o and GPT-4o-mini models.';
+        else if (p === 'deepseek') providerDesc.textContent = 'DeepSeek Chat (V3) and DeepSeek Reasoner (R1) via api.deepseek.com.';
+        else if (p === 'groq') providerDesc.textContent = 'Ultra-low latency Llama 3.3 on Groq LPUs.';
+        else if (p === 'custom') providerDesc.textContent = 'Local Ollama, vLLM, or custom private endpoint.';
+      }
+    }
+
+    updateModelsDropdown();
+
+    if (!providerSelect.dataset.bound) {
+      providerSelect.dataset.bound = 'true';
+      providerSelect.addEventListener('change', () => {
+        const p = providerSelect.value;
+        const meta = providers[p] || {};
+        if (baseUrlInput && meta.defaultBaseUrl) baseUrlInput.value = meta.defaultBaseUrl;
+        updateModelsDropdown();
+      });
+    }
+
+    if (modelToggleBtn && !modelToggleBtn.dataset.bound) {
+      modelToggleBtn.dataset.bound = 'true';
+      modelToggleBtn.addEventListener('click', () => {
+        const isCustom = modelCustom.style.display !== 'none';
+        if (isCustom) {
+          modelCustom.style.display = 'none';
+          modelPreset.style.display = 'block';
+        } else {
+          modelCustom.style.display = 'block';
+          modelCustom.value = modelPreset.value;
+          modelPreset.style.display = 'none';
+          modelCustom.focus();
+        }
+      });
+    }
+
+    if (keyToggleBtn && !keyToggleBtn.dataset.bound) {
+      keyToggleBtn.dataset.bound = 'true';
+      keyToggleBtn.addEventListener('click', () => {
+        apiKeyInput.type = apiKeyInput.type === 'password' ? 'text' : 'password';
+        keyToggleBtn.innerHTML = apiKeyInput.type === 'password' ? '<i class="fa-solid fa-eye"></i>' : '<i class="fa-solid fa-eye-slash"></i>';
+      });
+    }
+
+    if (testBtn && !testBtn.dataset.bound) {
+      testBtn.dataset.bound = 'true';
+      testBtn.addEventListener('click', async () => {
+        testBtn.disabled = true;
+        testBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Testing…';
+        if (testResult) testResult.innerHTML = '<span class="muted small">Pinging model…</span>';
+
+        const activeModel = modelCustom.style.display !== 'none' ? modelCustom.value.trim() : modelPreset.value;
+        const testPayload = {
+          config: {
+            provider: providerSelect.value,
+            model: activeModel,
+            baseUrl: baseUrlInput.value.trim(),
+            apiKey: apiKeyInput.value.trim()
+          }
+        };
+
+        try {
+          const res = await fetch(API_BASE + '/api/ai/test', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(testPayload)
+          });
+          const result = await res.json();
+          if (result.success) {
+            if (testResult) testResult.innerHTML = `<span style="color:#16a34a; font-weight:600;"><i class="fa-solid fa-circle-check"></i> Connected (${result.latencyMs}ms)</span>`;
+            if (statusText) statusText.textContent = `Online (${result.latencyMs}ms)`;
+          } else {
+            if (testResult) testResult.innerHTML = `<span style="color:#dc2626;"><i class="fa-solid fa-circle-xmark"></i> ${escapeHtml(result.error || 'Connection failed')}</span>`;
+            if (statusText) statusText.textContent = 'Error';
+          }
+        } catch (err) {
+          if (testResult) testResult.innerHTML = `<span style="color:#dc2626;"><i class="fa-solid fa-circle-xmark"></i> ${escapeHtml(err.message)}</span>`;
+        } finally {
+          testBtn.disabled = false;
+          testBtn.innerHTML = '<i class="fa-solid fa-bolt"></i> Test Connection';
+        }
+      });
+    }
+
+    if (saveBtn && !saveBtn.dataset.bound) {
+      saveBtn.dataset.bound = 'true';
+      saveBtn.addEventListener('click', async () => {
+        saveBtn.disabled = true;
+        saveBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Saving…';
+
+        const activeModel = modelCustom.style.display !== 'none' ? modelCustom.value.trim() : modelPreset.value;
+        const payload = {
+          provider: providerSelect.value,
+          model: activeModel,
+          baseUrl: baseUrlInput.value.trim(),
+          apiKey: apiKeyInput.value.trim()
+        };
+
+        try {
+          const res = await fetch(API_BASE + '/api/ai/config', {
+            method: 'POST',
+            headers: getAdminHeaders(),
+            body: JSON.stringify(payload)
+          });
+          if (!res.ok) {
+            const e = await res.json().catch(() => ({}));
+            throw new Error(e.error || `HTTP ${res.status}`);
+          }
+          const saved = await res.json();
+          aiConfigData = saved.config;
+          showToast('AI configuration saved successfully!');
+          if (testResult) testResult.innerHTML = '<span style="color:#16a34a;"><i class="fa-solid fa-check"></i> Configuration Saved</span>';
+          if (apiKeyInput && saved.config.keyMasked) {
+            apiKeyInput.value = '';
+            apiKeyInput.placeholder = `Saved (${saved.config.keyMasked}) — enter new key to change`;
+          }
+        } catch (err) {
+          alert(`Save failed: ${err.message}`);
+        } finally {
+          saveBtn.disabled = false;
+          saveBtn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Save Configuration';
+        }
+      });
     }
   }
 

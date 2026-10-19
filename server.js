@@ -16,9 +16,12 @@ const pdfParse = require('pdf-parse');
 const Database = require('better-sqlite3');
 const fs   = require('fs');
 const path = require('path');
+const { AiService } = require('./ai-service');
 
 const app  = express();
 const PORT = process.env.PORT || 7000;
+
+let aiService = null;
 
 // ------------------------------------------------------------------ paths
 const DATA_DIR     = path.join(__dirname, 'data');
@@ -105,6 +108,12 @@ CREATE TABLE IF NOT EXISTS lesson_content (
 CREATE TABLE IF NOT EXISTS progress (
   key   TEXT PRIMARY KEY,
   value TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS settings (
+  key        TEXT PRIMARY KEY,
+  value      TEXT NOT NULL,
+  updated_at TEXT DEFAULT (datetime('now'))
 );
 `;
 
@@ -539,6 +548,65 @@ app.get('/api/materials/view/:subjectKey/:filename', (req, res) => {
   res.sendFile(filepath, { headers: { 'Content-Type': 'application/pdf' } });
 });
 
+// ------------------------------------------------------------------ AI Engine & Services
+app.get('/api/ai/config', (req, res) => {
+  if (!aiService) return res.status(503).json({ error: 'AI Service not initialized yet' });
+  res.json(aiService.getPublicConfig());
+});
+
+app.post('/api/ai/config', adminAuth, (req, res) => {
+  if (!aiService) return res.status(503).json({ error: 'AI Service not initialized yet' });
+  try {
+    const updated = aiService.saveConfig(req.body);
+    res.json({ ok: true, config: aiService.getPublicConfig() });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/ai/test', async (req, res) => {
+  if (!aiService) return res.status(503).json({ error: 'AI Service not initialized yet' });
+  try {
+    const result = await aiService.testConnection(req.body.config || null);
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/ai/grade', async (req, res) => {
+  if (!aiService) return res.status(503).json({ error: 'AI Service not initialized yet' });
+  try {
+    const { question, modelAnswer, userAnswer, maxMarks } = req.body;
+    const result = await aiService.gradeAnswer({ question, modelAnswer, userAnswer, maxMarks });
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/ai/simplify', async (req, res) => {
+  if (!aiService) return res.status(503).json({ error: 'AI Service not initialized yet' });
+  try {
+    const { text, context, mode } = req.body;
+    const result = await aiService.simplifyConcept({ text, context, mode });
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/ai/generate-chapter', adminAuth, async (req, res) => {
+  if (!aiService) return res.status(503).json({ error: 'AI Service not initialized yet' });
+  try {
+    const { rawText, subjectName, lessonName, lessonNumber } = req.body;
+    const result = await aiService.generateChapterPackage({ rawText, subjectName, lessonName, lessonNumber });
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // ------------------------------------------------------------------ Android APK download routes
 app.get(['/download/apk', '/downloads/study-hub.apk', '/download/android'], (req, res) => {
   const apkPath = path.join(__dirname, 'public', 'downloads', 'study-hub.apk');
@@ -568,6 +636,7 @@ function boot() {
   const exists = fs.existsSync(DB_FILE);
   db = new Database(DB_FILE);
   db.exec(SCHEMA);
+  aiService = new AiService(db);
   if (!exists) {
     console.log('[db] New database created at', DB_FILE);
   } else {
