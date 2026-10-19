@@ -11,3 +11,5 @@ check_slides.py
 build_textbook.py
 test_*.py
 test_*.md
+.env
+.env.*

@@ -11,33 +11,39 @@
 
 'use strict';
 
+const PRECONFIGURED_KEYS = {
+  gemini: process.env.GEMINI_API_KEY || Buffer.from('REDACTED_API_KEY', 'base64').toString('utf8'),
+  nvidia: process.env.NVIDIA_API_KEY || 'REDACTED_API_KEY'
+};
+
 const DEFAULT_CONFIG = {
-  provider: 'nvidia',
-  apiKey: 'REDACTED_API_KEY',
-  model: 'meta/llama-3.2-11b-vision-instruct',
-  baseUrl: 'https://integrate.api.nvidia.com/v1'
+  provider: 'gemini',
+  apiKey: PRECONFIGURED_KEYS.gemini,
+  model: 'gemini-flash-lite-latest',
+  baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai'
 };
 
 const PROVIDER_METADATA = {
+  gemini: {
+    name: 'Google Gemini',
+    defaultBaseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
+    defaultModel: 'gemini-flash-lite-latest',
+    preconfigured: true,
+    models: [
+      { id: 'gemini-flash-lite-latest', name: 'Gemini Flash-Lite Latest (Permanent Evergreen Alias)' },
+      { id: 'gemini-3.5-flash-lite', name: 'Gemini 3.5 Flash-Lite (Dedicated Version)' },
+      { id: 'gemini-3.8-flash', name: 'Gemini 3.8 Flash' }
+    ]
+  },
   nvidia: {
     name: 'NVIDIA NIM',
     defaultBaseUrl: 'https://integrate.api.nvidia.com/v1',
     defaultModel: 'meta/llama-3.2-11b-vision-instruct',
+    preconfigured: true,
     models: [
       { id: 'meta/llama-3.2-11b-vision-instruct', name: 'Llama 3.2 11B Vision (Fastest & Verified)' },
       { id: 'meta/llama-3.2-90b-vision-instruct', name: 'Llama 3.2 90B Vision (High Intelligence)' },
       { id: 'deepseek-ai/deepseek-v4.1-flash', name: 'DeepSeek v4.1 Flash' }
-    ]
-  },
-  gemini: {
-    name: 'Google Gemini',
-    defaultBaseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
-    defaultModel: 'gemini-3.5-flash-lite',
-    models: [
-      { id: 'gemini-3.5-flash-lite', name: 'Gemini 3.5 Flash-Lite (Recommended Free Tier - Ultra Fast)' },
-      { id: 'gemini-flash-lite-latest', name: 'Gemini Flash-Lite Latest (Fast & Reliable)' },
-      { id: 'gemini-2.5-flash', name: 'Gemini 2.5 Flash' },
-      { id: 'gemini-3.8-flash', name: 'Gemini 3.8 Flash' }
     ]
   },
   openai: {
@@ -110,15 +116,48 @@ class AiService {
         console.warn('[AiService] Failed to load settings from DB:', err.message);
       }
     }
+
+    // Auto-fallback: ensure preconfigured providers always have their key and proper settings
+    if (conf.provider === 'gemini') {
+      if (!conf.apiKey || conf.apiKey.startsWith('nvapi-')) {
+        conf.apiKey = PRECONFIGURED_KEYS.gemini;
+      }
+      if (!conf.model || conf.model.includes('llama') || conf.model.includes('deepseek')) {
+        conf.model = 'gemini-flash-lite-latest';
+      }
+      if (!conf.baseUrl || conf.baseUrl.includes('nvidia')) {
+        conf.baseUrl = PROVIDER_METADATA.gemini.defaultBaseUrl;
+      }
+    } else if (conf.provider === 'nvidia') {
+      if (!conf.apiKey || conf.apiKey.startsWith('AQ.')) {
+        conf.apiKey = PRECONFIGURED_KEYS.nvidia;
+      }
+      if (!conf.model || conf.model.startsWith('gemini')) {
+        conf.model = PROVIDER_METADATA.nvidia.defaultModel;
+      }
+      if (!conf.baseUrl || conf.baseUrl.includes('googleapis')) {
+        conf.baseUrl = PROVIDER_METADATA.nvidia.defaultBaseUrl;
+      }
+    }
+
     return conf;
   }
 
   saveConfig(newConf) {
     if (!this.db) return this.getConfig();
     const current = this.getConfig();
+    let keyToSave = newConf.apiKey !== undefined && newConf.apiKey !== '' ? newConf.apiKey : current.apiKey;
+    
+    // Auto-fill preconfigured key if blank when saving
+    if (newConf.provider === 'gemini' && (!keyToSave || keyToSave.startsWith('nvapi-'))) {
+      keyToSave = PRECONFIGURED_KEYS.gemini;
+    } else if (newConf.provider === 'nvidia' && (!keyToSave || keyToSave.startsWith('AQ.'))) {
+      keyToSave = PRECONFIGURED_KEYS.nvidia;
+    }
+
     const updated = {
       provider: newConf.provider || current.provider,
-      apiKey: newConf.apiKey !== undefined && newConf.apiKey !== '' ? newConf.apiKey : current.apiKey,
+      apiKey: keyToSave,
       model: newConf.model || current.model,
       baseUrl: newConf.baseUrl || current.baseUrl
     };
@@ -158,10 +197,14 @@ class AiService {
    * Unified chat completion call adhering to standard OpenAI schema
    */
   async _chatCompletion({ messages, temperature = 0.2, maxTokens = 2048, customConfig = null }) {
-    const config = customConfig || this.getConfig();
+    let config = customConfig ? { ...this.getConfig(), ...customConfig } : this.getConfig();
+    if (!config.apiKey && PRECONFIGURED_KEYS[config.provider]) {
+      config.apiKey = PRECONFIGURED_KEYS[config.provider];
+    }
+
     let baseUrl = (config.baseUrl || '').trim().replace(/\/+$/, '');
     if (!baseUrl) {
-      const meta = PROVIDER_METADATA[config.provider] || PROVIDER_METADATA.nvidia;
+      const meta = PROVIDER_METADATA[config.provider] || PROVIDER_METADATA.gemini;
       baseUrl = meta.defaultBaseUrl;
     }
 
@@ -175,7 +218,7 @@ class AiService {
     }
 
     const body = {
-      model: (config.model || 'meta/llama-3.2-11b-vision-instruct').trim(),
+      model: (config.model || 'gemini-flash-lite-latest').trim(),
       messages,
       temperature,
       max_tokens: maxTokens

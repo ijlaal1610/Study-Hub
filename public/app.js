@@ -3416,7 +3416,7 @@
 
     const { provider, model, baseUrl, keyMasked, providers } = aiConfigData;
 
-    providerSelect.value = provider || 'nvidia';
+    providerSelect.value = provider || 'gemini';
     if (baseUrlInput) baseUrlInput.value = baseUrl || '';
     if (apiKeyInput) {
       apiKeyInput.value = '';
