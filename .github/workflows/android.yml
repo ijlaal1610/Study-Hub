@@ -5,6 +5,11 @@ name: Android Build
 #  • Manual execution only (workflow_dispatch)
 # ─────────────────────────────────────────────
 on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'android/**'
+      - '.github/workflows/android.yml'
   workflow_dispatch:
     inputs:
       build_type:
