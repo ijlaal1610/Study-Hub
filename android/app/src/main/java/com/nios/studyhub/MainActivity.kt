@@ -28,6 +28,44 @@ class MainActivity : AppCompatActivity() {
     private lateinit var b: ActivityMainBinding
     private lateinit var prefs: Prefs
     private var fileUploadCallback: ValueCallback<Array<Uri>>? = null
+    private val pendingDownloads = mutableMapOf<Long, String>()
+
+    private val downloadReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action == DownloadManager.ACTION_DOWNLOAD_COMPLETE) {
+                val downloadId = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L)
+                if (downloadId != -1L) {
+                    val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+                    val fileUri = dm.getUriForDownloadedFile(downloadId)
+                    val mimeType = dm.getMimeTypeForDownloadedFile(downloadId) ?: "application/pdf"
+                    val filename = pendingDownloads.remove(downloadId) ?: "Document"
+
+                    if (fileUri != null) {
+                        com.google.android.material.snackbar.Snackbar.make(
+                            b.root,
+                            "Downloaded $filename",
+                            com.google.android.material.snackbar.Snackbar.LENGTH_LONG
+                        ).setAction("OPEN") {
+                            openDownloadedFile(fileUri, mimeType)
+                        }.show()
+                    }
+                }
+            }
+        }
+    }
+
+    private fun openDownloadedFile(uri: Uri, mimeType: String) {
+        try {
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, mimeType)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(intent)
+        } catch (e: Exception) {
+            Toast.makeText(this, "No PDF viewer app found on device.", Toast.LENGTH_SHORT).show()
+        }
+    }
 
     private val filePickerLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -178,12 +216,30 @@ class MainActivity : AppCompatActivity() {
                 }
 
                 val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-                dm.enqueue(request)
+                val downloadId = dm.enqueue(request)
+                pendingDownloads[downloadId] = filename
                 Toast.makeText(this, "Downloading $filename...", Toast.LENGTH_SHORT).show()
             } catch (e: Exception) {
                 Toast.makeText(this, "Download failed: ${e.message}", Toast.LENGTH_LONG).show()
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        androidx.core.content.ContextCompat.registerReceiver(
+            this,
+            downloadReceiver,
+            android.content.IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE),
+            androidx.core.content.ContextCompat.RECEIVER_EXPORTED
+        )
+    }
+
+    override fun onStop() {
+        super.onStop()
+        try {
+            unregisterReceiver(downloadReceiver)
+        } catch (_: Exception) {}
     }
 
     private fun setupBackNavigation() {
