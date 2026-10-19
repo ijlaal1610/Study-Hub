@@ -200,6 +200,65 @@ class MainActivity : AppCompatActivity() {
                     b.errorMessage.text = "Failed to load ${prefs.serverUrl}.\n${error?.description ?: "Please check your network or server."}"
                 }
             }
+
+            override fun onReceivedHttpAuthRequest(
+                view: WebView?,
+                handler: android.webkit.HttpAuthHandler?,
+                host: String?,
+                realm: String?
+            ) {
+                val savedUser = prefs.httpAuthUser
+                val savedPass = prefs.httpAuthPass
+                if (!savedUser.isNullOrEmpty() && !savedPass.isNullOrEmpty()) {
+                    handler?.proceed(savedUser, savedPass)
+                    return
+                }
+
+                val credentials = android.webkit.WebViewDatabase.getInstance(this@MainActivity)
+                    .getHttpAuthUsernamePassword(host, realm)
+                if (credentials != null && credentials.size >= 2 && !credentials[0].isNullOrEmpty()) {
+                    prefs.httpAuthUser = credentials[0]
+                    prefs.httpAuthPass = credentials[1]
+                    handler?.proceed(credentials[0], credentials[1])
+                    return
+                }
+
+                val dialogView = android.widget.LinearLayout(this@MainActivity).apply {
+                    orientation = android.widget.LinearLayout.VERTICAL
+                    val pad = (20 * resources.displayMetrics.density).toInt()
+                    setPadding(pad, pad / 2, pad, pad / 2)
+                }
+                val usernameEt = android.widget.EditText(this@MainActivity).apply {
+                    hint = "Username"
+                    setSingleLine()
+                }
+                val passwordEt = android.widget.EditText(this@MainActivity).apply {
+                    hint = "Password"
+                    inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+                    setSingleLine()
+                }
+                dialogView.addView(usernameEt)
+                dialogView.addView(passwordEt)
+
+                android.app.AlertDialog.Builder(this@MainActivity)
+                    .setTitle("Restricted Private Access")
+                    .setMessage("Please enter the server credentials once. They will be securely saved in the app.")
+                    .setView(dialogView)
+                    .setPositiveButton("Sign In") { _, _ ->
+                        val u = usernameEt.text.toString().trim()
+                        val p = passwordEt.text.toString().trim()
+                        prefs.httpAuthUser = u
+                        prefs.httpAuthPass = p
+                        android.webkit.WebViewDatabase.getInstance(this@MainActivity)
+                            .setHttpAuthUsernamePassword(host, realm, u, p)
+                        handler?.proceed(u, p)
+                    }
+                    .setNegativeButton("Cancel") { _, _ ->
+                        handler?.cancel()
+                    }
+                    .setCancelable(false)
+                    .show()
+            }
         }
 
         // 3. DownloadListener — Handles PDF downloads & offline docs

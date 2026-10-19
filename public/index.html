@@ -78,10 +78,37 @@
             <small>min</small>
           </div>
         </div>
-        <div class="goal-controls">
+        <!-- Mode Toggle: Manual Incremental vs Auto Timer -->
+        <div style="display:flex; justify-content:center; gap:6px; margin: 4px 0 12px 0;">
+          <button id="btn-timer-mode-manual" class="ghost small-btn active" style="font-size:0.8rem; padding:4px 10px; border-radius:14px; cursor:pointer;"><i class="fa-solid fa-hand"></i> Manual</button>
+          <button id="btn-timer-mode-auto" class="ghost small-btn" style="font-size:0.8rem; padding:4px 10px; border-radius:14px; cursor:pointer;"><i class="fa-solid fa-stopwatch"></i> Auto Timer</button>
+        </div>
+
+        <!-- Panel 1: Manual Controls -->
+        <div id="goal-controls-manual" class="goal-controls">
           <button id="goal-add-5"><i class="fa-solid fa-plus"></i> 5 min</button>
           <button id="goal-add-15"><i class="fa-solid fa-plus"></i> 15 min</button>
           <button id="goal-reset" class="ghost">Reset today</button>
+        </div>
+
+        <!-- Panel 2: Auto Timer Controls -->
+        <div id="goal-controls-auto" style="display:none; flex-direction:column; gap:10px; width:100%; margin-bottom:8px;">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <span class="muted small">Session:</span>
+            <select id="auto-timer-preset" style="font-size:0.8rem; padding:3px 8px; border-radius:4px; border:1px solid var(--border); background:var(--bg); color:var(--ink);">
+              <option value="15">15 min</option>
+              <option value="25" selected>25 min (Pomodoro)</option>
+              <option value="45">45 min</option>
+              <option value="60">60 min</option>
+            </select>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center; background:var(--bg); padding:8px 12px; border-radius:var(--radius-md); border:1px solid var(--border);">
+            <div id="auto-timer-digits" style="font-size:1.6rem; font-weight:700; font-variant-numeric:tabular-nums; color:var(--ink); letter-spacing:1px;">25:00</div>
+            <div style="display:flex; gap:6px;">
+              <button id="btn-auto-timer-start" class="btn btn-primary" style="padding:6px 14px; font-size:0.82rem; background:var(--accent); color:#fff; border:none; border-radius:var(--radius-sm); cursor:pointer;"><i class="fa-solid fa-play"></i> Start</button>
+              <button id="btn-auto-timer-reset" class="ghost small-btn" style="padding:6px 10px;" title="Reset timer"><i class="fa-solid fa-rotate-left"></i></button>
+            </div>
+          </div>
         </div>
         <div class="goal-target-edit">
           <label>Target minutes/day</label>

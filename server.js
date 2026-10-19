@@ -216,13 +216,11 @@ function getContent(lessonId, type) {
 }
 
 function upsertContent(lessonId, type, content) {
-  db.run(
-    `INSERT INTO lesson_content (lesson_id, type, content, updated_at)
-     VALUES (?, ?, ?, datetime('now'))
-     ON CONFLICT(lesson_id, type) DO UPDATE SET content=excluded.content, updated_at=excluded.updated_at`,
-    [lessonId, type, content]
-  );
-  persistDb();
+  db.prepare(`
+    INSERT INTO lesson_content (lesson_id, type, content, updated_at)
+    VALUES (?, ?, ?, datetime('now'))
+    ON CONFLICT(lesson_id, type) DO UPDATE SET content=excluded.content, updated_at=excluded.updated_at
+  `).run(Number(lessonId), type, content);
 }
 
 function lessonBySubjectKeyAndNumber(subjectKey, number) {
