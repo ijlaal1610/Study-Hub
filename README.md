@@ -1,182 +1,175 @@
-# Study Hub
+# Study Hub — NIOS Class 12 Economics (318)
 
-A distraction-free, local-first study assistant for Class 12 students — textbook notes, active-recall self-testing, and board-marks weightage planning, with no logins, ads, wellness nags, or timers.
-
-## Quick start
-
-```bash
-npm install
-npm start
-```
-
-Then open **http://localhost:7000** in your browser.
-
-That's it — no database, no signup. Everything is stored as JSON and Markdown files under `data/`.
-
-## Project layout
-
-```
-nios-study-hub/
-├── server.js                 Express server & API endpoints
-├── data/
-│   ├── subjects.json         Master list of subjects + lessons
-│   ├── progress.json         Completion state, exam date, study goal, highlights, quiz scores
-│   ├── notes/<subject_key>/  Markdown notes per chapter
-│   ├── qa/<subject_key>/     Markdown Q&A companion files
-│   └── mcq/<subject_key>/    Markdown MCQ quiz files
-└── public/
-    ├── index.html
-    ├── style.css
-    ├── app.js
-    └── libs/marked, libs/katex   (vendored offline copies — no CDN dependency)
-```
-
-## Practice page
-
-A dedicated **Practice** tab in the top nav, separate from the Notes Reader, with its own subject/lesson picker and three sub-tabs:
-
-- **Flashcards** — full-page flip cards built from `**bold terms**` in the lesson notes, with prev/next navigation.
-- **Quiz (MCQ)** — one question at a time, instant right/wrong feedback with explanations, a progress bar, a results screen with a full review, and your best score saved per lesson.
-- **Question & Answers** — the same write-to-compare active recall tester as the Notes Reader's sidebar, but full width as its own page.
-
-## Adding your own subjects & lessons
-
-1. Edit `data/subjects.json` and add a subject block:
-   ```json
-   {
-     "name": "Accountancy (Class 12)",
-     "key": "Accountancy_Class12",
-     "lessons": [
-       { "number": 1, "name": "Introduction to Accounting", "noteFile": "Lesson_01_Notes.md", "hasQA": true, "hasMCQ": true }
-     ]
-   }
-   ```
-2. Drop the matching Markdown file at `data/notes/Accountancy_Class12/Lesson_01_Notes.md`.
-3. If `hasQA` is true, add the matching Q&A file at `data/qa/Accountancy_Class12/Lesson_01_QA.md`, using this format:
-   ```markdown
-   ## Q1. Your question here?
-
-   **Answer:** The model answer here.
-   ```
-4. If `hasMCQ` is true, add the matching quiz file at `data/mcq/Accountancy_Class12/Lesson_01_MCQ.md`, using this format:
-   ```markdown
-   ## Q1. Your question here?
-   A) First option
-   B) Second option
-   C) Third option
-   D) Fourth option
-
-   **Answer:** B
-
-   **Explanation:** Optional one-line explanation shown after the user answers.
-   ```
-5. Restart the server (or just refresh — subjects/progress are read fresh on every page load).
-
-You can also use the **Import** button (bottom-right floating button in the app) to write a Markdown file via the API directly — you'll still need to register the lesson in `subjects.json` afterward so it shows up in the reader.
-
-## Notes formatting
-
-- Headings `#` and `##` are picked up automatically into the left-hand Table of Contents.
-- `**Bold terms**` in your notes become flashcards in the right-hand "Key Terms" tab. If you follow a bold term with `:` or `—` and a short phrase, that becomes the flashcard's back side.
-- Math: wrap inline expressions in single `$...$` and block/display expressions in `$$...$$` — both are rendered locally with KaTeX (no internet connection required).
-- Select any text in the notes pane to highlight it in yellow, green, or pink. Highlights persist in `data/progress.json` and reapply automatically next time you open that lesson.
-
-## Search
-
-The Search tab does a full-text scan across every Markdown file in `data/notes/` and jumps you straight to the matching lesson.
-
-## Themes
-
-Light, sepia (default), and dark — toggle from the top-right of the header. Your choice is remembered locally in your browser.
-
-## Notes on the API
-
-| Method | Route | Purpose |
-|---|---|---|
-| GET | `/api/subjects` | List all subjects/lessons |
-| GET | `/api/progress` | Load saved progress/highlights/goals |
-| POST | `/api/progress` | Save updated progress JSON |
-| GET | `/api/notes/:subjectKey/:filename` | Raw Markdown for a lesson |
-| GET | `/api/qa/:subjectKey/:filename` | Raw Markdown for a lesson's Q&A |
-| GET | `/api/mcq/:subjectKey/:filename` | Raw Markdown for a lesson's MCQ quiz |
-| POST | `/api/import` | Write a new Markdown file to `data/notes`, `data/qa`, or `data/mcq` |
-| GET | `/api/search?q=term` | Full-text search across all notes |
-
-All of these read/write directly to disk under `data/` — there is no external database.
+A distraction-free, local-first, offline-ready study platform built specifically for NIOS Class 12 Senior Secondary students. Combines verbatim official textbooks, structured revision notes, active-recall flashcards, self-assessment Q&A, interactive MCQ quizzes, concept mind maps, and past year question papers (PYQs)—with zero ads, trackers, logins, or wellness nags.
 
 ---
 
-## Android app
+## 🌟 Core Features
 
-The `android/` folder contains a native Kotlin app. It wraps the web app in a WebView and connects to your server over your local network or the internet.
+- 📖 **Official NIOS Textbooks**
+  - **Clean Reader:** All 29 chapters of Book 1 & Book 2 formatted for distraction-free reading with interactive outlines.
+  - **In-App PDF Viewer:** Built-in Mozilla PDF.js canvas engine renders official textbook PDFs directly inside the app with page flipping, zoom, and width-fit controls—without handing off to external apps.
+- 📝 **Structured Study Notes**
+  - 3-column study layout: chapter outline & highlights log on the left, formatted lesson notes with margin rule in the center, and interactive recall tools on the right.
+  - Native offline KaTeX math rendering for all economic equations and formulas.
+  - Multi-color persistent text highlighting (Yellow, Green, Pink) saved directly to the database.
+- 🧠 **Practice Lab**
+  - **Flashcards:** Flip cards generated automatically from `**bold terms**` and key definitions.
+  - **Interactive MCQ Quiz:** Instant right/wrong feedback, detailed explanations, question progress tracking, and highest score history per lesson.
+  - **Self-Assessment Q&A:** Test your memory by typing your answer before revealing and comparing it with the model answer.
+- 🗺️ **Concept Mind Maps**
+  - Visual summary flowcharts and concept trees for rapid high-yield chapter revision.
+- 📜 **PYQ Vault (Past Papers & Worked Solutions)**
+  - Past question papers (April 2024, Oct 2024, April 2025) and step-by-step worked master solutions.
+  - Daily Practice Problems (DPP) and doubt class slide decks.
+  - Multi-category filtering and full in-app viewing.
+- 💾 **100% In-App Offline Storage & Downloads**
+  - Save any official book, lesson package, or past paper directly to the browser's local sandbox storage (`CacheStorage` + `IndexedDB`).
+  - Works entirely offline (in airplane mode) without kicking the user to external viewer apps.
+  - Real-time offline indicator badges (`✓ Saved Offline` / `☁ Online`) across all tabs.
+- ⚙️ **Offline Storage & Downloads Manager**
+  - Located under the **Manage** page.
+  - Real-time storage gauge showing total space used in MB.
+  - Itemized lists of cached textbooks, lessons, and PYQs with direct in-app reading and deletion buttons.
+  - One-tap "Clear All" offline data option.
+- 📱 **Progressive Web App (PWA) & Mobile Ready**
+  - Responsive layout optimized for smartphones, tablets, and desktop displays.
+  - Instant installation on iOS (iPhone/iPad) via Safari "Add to Home Screen".
+  - One-tap "Install App" button for Android & desktop Chrome browsers.
+  - Standalone signed Android APK with hardware-accelerated WebView shell.
 
-### What it does
-- First launch: prompts for your server URL (e.g. `http://<oracle-vm-ip>:7000`)
-- Full-screen WebView with pull-to-refresh
-- PDF file picker wired to the PDF upload zone in the Manage page
-- Back button navigates inside the web app
-- Reload and URL-change buttons (floating, bottom-right)
-- Offline error screen with retry
-- Follows system dark/light mode
+---
 
-### Build locally (needs Android Studio or CLI)
+## 🚀 Quick Start
+
+### Prerequisites
+- Node.js 18+ and npm
+
+### Installation & Launch
 
 ```bash
-cd android
-# Linux/Mac
-./gradlew assembleDebug
+# Clone the repository
+git clone https://github.com/ijlaal1610/Study-Hub.git
+cd Study-Hub
 
-# Windows
-gradlew.bat assembleDebug
+# Install dependencies
+npm install
+
+# Start the server (default port 3000)
+npm start
 ```
 
-APK is at `android/app/build/outputs/apk/debug/app-debug.apk`.
+Open **`http://localhost:3000`** in your browser.
 
-### Downloading & Installing the Android App
+---
 
-1. **Direct Download from Live Server:**
-   Visit **[https://study.lumeza.in/download/apk](https://study.lumeza.in/download/apk)** on your Android phone (or tap **"Get App"** in the top navigation bar of Study Hub).
-2. **Install APK:**
-   Open the downloaded `study-hub.apk`. If prompted, enable *"Install unknown apps"* for your browser.
-3. **Connect:**
-   When prompted on first launch, enter your server URL:
-   ```
-   https://study.lumeza.in
-   ```
-   Your notes, mind maps, DPPs, and practice quizzes will load natively.
+## 📂 Project Architecture
 
-### Build via GitHub Actions (CI/CD)
+```
+Study-Hub/
+├── server.js                      # Express backend & REST API endpoints
+├── data/
+│   ├── study_hub.db               # SQLite database (lessons, content, highlights, scores)
+│   ├── subjects.json              # Subject metadata and lesson index
+│   ├── materials/
+│   │   └── Economics_Class12/     # Official Book PDFs, PYQs, DPPs, Mind Maps
+│   ├── notes/                     # Raw Markdown lesson notes
+│   ├── qa/                        # Raw Markdown Q&A companion files
+│   └── mcq/                       # Raw Markdown MCQ quiz files
+├── public/
+│   ├── index.html                 # Single-page application shell
+│   ├── style.css                  # Custom styling (Sepia, Light, Dark themes)
+│   ├── app.js                     # Core application logic, offline cache, PDF reader
+│   ├── sw.js                      # Service Worker for offline shell and storage
+│   ├── manifest.webmanifest       # PWA configuration manifest
+│   ├── downloads/
+│   │   └── study-hub.apk          # Production-signed release Android APK
+│   └── libs/
+│       ├── katex/                 # Offline KaTeX math rendering engine & fonts
+│       ├── marked/                # Offline Markdown parser
+│       └── pdfjs/                 # Offline Mozilla PDF.js canvas engine & worker
+├── android/                       # Native Android Studio project (Kotlin + WebView)
+└── .github/
+    └── workflows/
+        └── android.yml            # CI/CD workflow for building release APKs (manual trigger)
+```
 
-Every push to `main` builds a **debug APK** automatically and uploads it as a workflow artifact under the [GitHub Actions tab](https://github.com/ijlaal1610/Study-Hub/actions).
+---
 
-**Release APK** (signed, installable without "Unknown sources" warning):
+## 📱 Mobile Platforms & Installation
 
-1. **Generate a keystore once:**
-   ```bash
-   keytool -genkey -v -keystore nios-release.keystore \
-     -alias nios -keyalg RSA -keysize 2048 -validity 10000
-   ```
+### Option 1: Progressive Web App (iOS & Android) — Recommended
+Study Hub is a full PWA with standalone display and offline caching:
+- **iPhone / iPad (Safari):**
+  1. Open `https://study.lumeza.in` in Safari.
+  2. Tap the **Share** button (square with arrow up).
+  3. Tap **"Add to Home Screen"**.
+  4. The app launches full-screen with no browser toolbars, complete offline support, and full KaTeX math.
+- **Android / Desktop Chrome:**
+  - Click the **"Install App"** button in the top navigation bar or select "Install Study Hub" from Chrome's menu.
 
-2. **Add these 4 secrets** in your GitHub repo → Settings → Secrets → Actions:
+### Option 2: Standalone Android App (APK)
+- **Direct Download:** Download the signed production APK directly from **[https://study.lumeza.in/downloads/study-hub.apk](https://study.lumeza.in/downloads/study-hub.apk)** or tap **"Get App"** in the top navigation bar.
+- **Features:** Hardware-accelerated full-screen WebView, pull-to-refresh (`SwipeRefreshLayout`), file upload integration for PDF extraction, and offline fallback screens.
+- **Building from Source:**
+  ```bash
+  cd android
+  ./gradlew assembleRelease
+  ```
+- **CI/CD Build Automation:**
+  - Configured in `.github/workflows/android.yml` with manual execution mode (`workflow_dispatch`). Trigger builds on demand from the GitHub Actions tab.
 
-   | Secret | Value |
-   |---|---|
-   | `KEYSTORE_BASE64` | `base64 -w 0 nios-release.keystore` output |
-   | `KEYSTORE_PASSWORD` | password you chose in keytool |
-   | `KEY_ALIAS` | `nios` (or whatever alias you used) |
-   | `KEY_PASSWORD` | key password you chose |
+---
 
-3. **Push a version tag** to trigger the release build:
-   ```bash
-   git tag v1.0.0
-   git push origin v1.0.0
-   ```
+## 📝 Markdown Content Formats
 
-   GitHub Actions will:
-   - Build the signed release APK
-   - Name it `nios-study-hub-1.0.0.apk`
-   - Create a GitHub Release with the APK attached
+### 1. Lesson Notes (`data/notes/`)
+- Headings (`#`, `##`, `###`) automatically generate the left-hand Table of Contents.
+- Math expressions: Wrap inline math in `$ ... $` and block equations in `$$ ... $$`.
+- Definitions: Format key terms as `* **Term**: Definition` or `* **Term—** Definition` to automatically generate flashcards.
 
-### Network requirements
+### 2. Q&A Practice (`data/qa/`)
+```markdown
+## Q1. What is a mixed economy?
 
-The Android app connects to your server over HTTP. Your phone and server must be on the same Wi-Fi network (for LAN), or port 7000 must be exposed on your Oracle VM's public IP with a security-list ingress rule for TCP 7000.
+**Answer:** An economic system that combines private enterprise with government regulation and public sector ownership.
+```
+
+### 3. MCQ Quizzes (`data/mcq/`)
+```markdown
+## Q1. Which sector contributes the highest share to India's GDP?
+A) Agriculture
+B) Industry
+C) Services
+D) Mining
+
+**Answer:** C
+
+**Explanation:** The tertiary (services) sector contributes over 53% to India's Gross Value Added (GVA).
+```
+
+---
+
+## 🌐 REST API Endpoints
+
+| Method | Endpoint | Description |
+|:---|:---|:---|
+| `GET` | `/api/subjects` | Retrieve master subject and lesson index |
+| `GET` | `/api/notes/:subjectKey/:filename` | Retrieve raw Markdown notes for a lesson |
+| `GET` | `/api/qa/:subjectKey/:filename` | Retrieve raw Markdown Q&A practice for a lesson |
+| `GET` | `/api/mcq/:subjectKey/:filename` | Retrieve raw Markdown MCQ quiz for a lesson |
+| `GET` | `/api/textbook/:subjectKey/:lesson` | Retrieve verbatim official textbook chapter |
+| `GET` | `/api/materials/:subjectKey` | List all official PDFs, PYQs, DPPs, and mind maps |
+| `GET` | `/api/materials/view/:subjectKey/:filename` | Stream or view a specific PDF document |
+| `GET` | `/api/progress` | Get user study progress, highlights, and quiz scores |
+| `POST` | `/api/progress` | Save updated user study progress |
+| `GET` | `/api/search?q=:term` | Full-text search across all notes |
+| `POST` | `/api/admin/upload-pdf` | Extract raw text from an uploaded PDF |
+| `GET` | `/download/apk` | Download the latest signed Android APK |
+
+---
+
+## 🔒 Offline & Data Privacy
+
+- **Local Storage:** All progress, highlights, and downloaded offline materials stay completely inside your device (browser / app storage).
+- **No Third-Party Trackers:** No Google Analytics, advertising SDKs, external fonts, or external CDNs. All libraries (KaTeX, Marked, PDF.js, FontAwesome) are bundled locally.
