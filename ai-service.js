@@ -32,11 +32,12 @@ const PROVIDER_METADATA = {
   gemini: {
     name: 'Google Gemini',
     defaultBaseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
-    defaultModel: 'gemini-1.5-flash',
+    defaultModel: 'gemini-3.5-flash-lite',
     models: [
-      { id: 'gemini-1.5-flash', name: 'Gemini 1.5 Flash (Ultra Fast & Free Tier)' },
-      { id: 'gemini-2.0-flash', name: 'Gemini 2.0 Flash (Next-Gen)' },
-      { id: 'gemini-1.5-pro', name: 'Gemini 1.5 Pro (Deep Reasoning)' }
+      { id: 'gemini-3.5-flash-lite', name: 'Gemini 3.5 Flash-Lite (Recommended Free Tier - Ultra Fast)' },
+      { id: 'gemini-flash-lite-latest', name: 'Gemini Flash-Lite Latest (Fast & Reliable)' },
+      { id: 'gemini-2.5-flash', name: 'Gemini 2.5 Flash' },
+      { id: 'gemini-3.8-flash', name: 'Gemini 3.8 Flash' }
     ]
   },
   openai: {

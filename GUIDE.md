@@ -14,18 +14,23 @@ This guide explains how every screen works, how to use the built-in offline tool
 2. [Tour of the App Screens](#2-tour-of-the-app-screens)
    - [Dashboard](#dashboard)
    - [Official Textbooks](#official-textbooks)
-   - [Notes Reader](#notes-reader)
+   - [Notes Reader & Micro-Tutor](#notes-reader--micro-tutor)
    - [Concept Mind Maps](#concept-mind-maps)
    - [PYQ Vault (Past Papers & Solutions)](#pyq-vault-past-papers--solutions)
-   - [Practice Lab (Flashcards, MCQ Quiz, Q&A)](#practice-lab)
+   - [Practice Lab & AI Answer Grader](#practice-lab--ai-answer-grader)
    - [Full-Text Search](#full-text-search)
-   - [Manage (Content Editor & Offline Storage)](#manage)
+   - [Manage (Content Editor, Offline Storage & AI Engine)](#manage)
    - [Guide](#guide)
-3. [Multi-Subject Architecture](#3-multi-subject-architecture)
-4. [In-App Offline Storage & Downloads](#4-in-app-offline-storage--downloads)
-5. [Mobile Installation (iOS & Android)](#5-mobile-installation-ios--android)
-6. [Content Formatting & Markdown Standards](#6-content-formatting--markdown-standards)
-7. [Database, Backup & Administration](#7-database-backup--administration)
+3. [High-Yield AI Study Engine](#3-high-yield-ai-study-engine)
+   - [Subjective Answer Grader](#subjective-answer-grader)
+   - [Notes Micro-Tutor](#notes-micro-tutor)
+   - [1-Click Lesson Ingestion (Auto-Builder)](#1-click-lesson-ingestion-auto-builder)
+   - [Configuring Google Gemini, NVIDIA NIM & Other Providers](#configuring-google-gemini-nvidia-nim--other-providers)
+4. [Multi-Subject Architecture](#4-multi-subject-architecture)
+5. [In-App Offline Storage & Downloads](#5-in-app-offline-storage--downloads)
+6. [Mobile Installation (iOS & Android)](#6-mobile-installation-ios--android)
+7. [Content Formatting & Markdown Standards](#7-content-formatting--markdown-standards)
+8. [Database, Backup & Administration](#8-database-backup--administration)
 
 ---
 
@@ -60,7 +65,7 @@ Read official textbooks and reference books with two viewing modes:
 
 ---
 
-### Notes Reader
+### Notes Reader & Micro-Tutor
 A 3-column study desk layout:
 - **Left Column:**
   - **Contents Tab:** Interactive Table of Contents generated from `#` and `##` headings.
@@ -70,9 +75,12 @@ A 3-column study desk layout:
   - Formatted revision notes with paper margin rule styling.
   - **KaTeX Math Engine:** Renders mathematical formulas and scientific notation locally with precision.
   - **Interactive Highlighting:** Select any text to highlight in **Yellow**, **Green**, or **Pink**. Highlights are saved automatically and reappear whenever you return to the lesson.
+  - **AI Micro-Tutor on Text Selection:** Highlighting any passage shows a floating tooltip with two instant study aids:
+    - **`💡 Explain`**: Delivers a 2-sentence simplified, jargon-free breakdown formatted with KaTeX math equations.
+    - **`🦄 Analogy`**: Generates a memorable real-world analogy to anchor difficult conceptual terms in memory.
 - **Right Column (Recall Sidebar):**
   - **Key Terms:** Tap-to-flip flashcards extracted from the lesson's key definitions.
-  - **Q&A Practice:** Type your recall answer into the textarea, then click **Reveal & Compare** to check against the model answer.
+  - **Q&A Practice:** Type your recall answer into the textarea, then click **Reveal & Compare** or **Grade with AI**.
 
 ---
 
@@ -93,11 +101,13 @@ A curated archive of examination materials for the selected subject:
 
 ---
 
-### Practice Lab
+### Practice Lab & AI Answer Grader
 A dedicated full-screen self-testing environment with three sub-tabs:
 1. **Flashcards:** Full-page cards for active recall. Tap to flip between Term and Definition. Use Previous/Next buttons or keyboard arrows to review.
 2. **Quiz (MCQ):** Practice multi-choice questions one by one. Instant feedback with correct answer highlights and detailed explanations. Tracks best score per lesson.
-3. **Q&A:** Full-width self-assessment testing. Type your answers from memory and compare with model answers.
+3. **Q&A & Subjective Answer Grader:** Full-width self-assessment testing. Type your answers from memory and choose:
+   - **Reveal & Compare:** Reveals model answer for manual self-comparison (100% offline).
+   - **Grade with AI:** Senior board examiner AI grades your handwritten/typed draft against official marking schemes. Awards a score out of 4, tags key concepts captured vs missing terms, and provides a 1-sentence examiner pro-tip for full marks.
 
 ---
 
@@ -109,11 +119,12 @@ Instant search across all lesson notes:
 ---
 
 ### Manage
-The administration and offline maintenance workspace with two views:
+The administration and offline maintenance workspace with three views:
 
 #### View 1: Content & Lessons Editor
 - Create, edit, or delete subjects and lessons.
-- **PDF Text Extractor:** Drag and drop a chapter PDF to extract raw text and paste it directly into Notes, Q&A, or MCQ editors.
+- **PDF Text Extractor:** Drag and drop a chapter PDF to extract raw text.
+- **AI Auto-Build Lesson Package:** With one click, transforms extracted textbook text into structured Markdown notes (with bold terms that automatically become flashcards), 6–8 model Q&As, and 8–10 MCQs.
 - Full Markdown editor with **Ctrl+S** shortcut for saving.
 
 #### View 2: Offline Storage & Downloads Manager
@@ -123,6 +134,12 @@ The administration and offline maintenance workspace with two views:
 - **Past Year Papers:** Lists all offline PYQ documents with direct read and delete buttons.
 - **Clear All:** Safely remove all cached offline files in a single click.
 
+#### View 3: AI Engine & Models Configuration
+- Choose your active AI provider: **NVIDIA NIM**, **Google Gemini**, **OpenAI**, **DeepSeek**, **Groq**, or **Custom/Local Ollama**.
+- Pick a model or type a custom model ID.
+- Enter your API Key (safely stored in the SQLite database on the server, masked in the UI).
+- Built-in **Test Connection** button (`⚡ Test Connection`) to check model availability and round-trip latency in milliseconds.
+
 ---
 
 ### Guide
@@ -130,7 +147,52 @@ This documentation tab, rendered directly from `GUIDE.md` so updates are immedia
 
 ---
 
-## 3. Multi-Subject Architecture
+## 3. High-Yield AI Study Engine
+
+Study Hub's AI features are built with zero clutter, zero floating avatars, and single-click utility:
+
+### Subjective Answer Grader
+- **Evaluation Criteria:** Grades your answer out of 4 marks (or question weightage).
+- **Keyword Auditing:** Identifies which essential concepts were stated and explicitly highlights missing technical terms (e.g., *ceteris paribus*, *diminishing marginal returns*).
+- **Examiner Pro-Tip:** Provides the precise board-marking rule needed to convert a 3/4 score into a full 4/4 score.
+
+### Notes Micro-Tutor
+- **On-Demand:** Appears only when you select text in your lesson notes.
+- **Explain Simply:** Breaks down complex academic jargon into 2 crystal-clear sentences.
+- **Analogy:** Links abstract concepts to intuitive daily-life situations.
+
+### 1-Click Lesson Ingestion (Auto-Builder)
+- Converts raw chapter PDFs or pasted lecture notes into a fully realized Study Hub chapter in under 30 seconds.
+- Automatically creates:
+  1. Notes with bolded terms.
+  2. Spaced repetition flashcards (auto-derived from bold terms).
+  3. Structured Q&As with marking brackets.
+  4. 10 interactive MCQs with right/wrong explanations.
+
+### Configuring Google Gemini, NVIDIA NIM & Other Providers
+You can configure your preferred AI provider in **Manage -> AI Models & Engine**:
+
+1. **Google Gemini (Recommended for Free Tier):**
+   - **Recommended Model:** `gemini-3.5-flash-lite` (or `gemini-flash-lite-latest`).
+   - **Why Flash-Lite?**
+     - Generous free tier quotas: **15 requests/min** and **1,500 requests/day** completely free.
+     - Ultra-low latency (~1 second response time) perfect for text selection popovers.
+     - 1 Million Token context window, easily processing entire 50-page chapters for the 1-Click Lesson Builder.
+   - **Endpoint:** `https://generativelanguage.googleapis.com/v1beta/openai` (Pre-filled automatically).
+   - **API Key:** Paste your key obtained from [Google AI Studio](https://aistudio.google.com/app/apikey).
+2. **NVIDIA NIM:**
+   - Pre-configured out of the box with `meta/llama-3.2-11b-vision-instruct`.
+   - Runs on NVIDIA cloud GPUs with sub-second response times.
+3. **OpenAI, DeepSeek & Groq:**
+   - OpenAI: `gpt-4o-mini` or `gpt-4o`.
+   - DeepSeek: `deepseek-chat` (V3) or `deepseek-reasoner` (R1).
+   - Groq: `llama-3.3-70b-versatile` for near-instant LPU inference.
+4. **Local / Private Ollama:**
+   - Run completely offline by setting Base URL to `http://localhost:11434/v1` and selecting `llama3:latest` or `mistral:latest`.
+
+---
+
+## 4. Multi-Subject Architecture
 
 Study Hub is completely modular and subject-agnostic. You can manage existing subjects or add brand new courses directly through the **Manage** page:
 
@@ -145,7 +207,7 @@ Study Hub is completely modular and subject-agnostic. You can manage existing su
 
 ---
 
-## 4. In-App Offline Storage & Downloads
+## 5. In-App Offline Storage & Downloads
 
 ### How It Works
 - Study Hub uses modern browser sandboxed storage (**Cache API** + **IndexedDB**).
@@ -160,7 +222,7 @@ Study Hub is completely modular and subject-agnostic. You can manage existing su
 
 ---
 
-## 5. Mobile Installation (iOS & Android)
+## 6. Mobile Installation (iOS & Android)
 
 ### iOS (iPhone & iPad)
 1. Open **`https://study.lumeza.in`** in **Safari**.
@@ -177,7 +239,7 @@ Study Hub is completely modular and subject-agnostic. You can manage existing su
 
 ---
 
-## 6. Content Formatting & Markdown Standards
+## 7. Content Formatting & Markdown Standards
 
 ### 1. Notes Formatting (`data/notes/`)
 ```markdown
@@ -219,7 +281,7 @@ D) Securities and Exchange Board of India (SEBI)
 
 ---
 
-## 7. Database, Backup & Administration
+## 8. Database, Backup & Administration
 
 ### SQLite Database
 All application data (subjects, lessons, content, highlights, user progress, quiz scores) is stored in a single SQLite database:
