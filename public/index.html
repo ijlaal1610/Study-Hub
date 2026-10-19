@@ -39,6 +39,7 @@
     <button class="nav-btn" data-page="guide"><i class="fa-solid fa-circle-question"></i> Guide</button>
   </nav>
   <div class="topbar-actions" style="display:flex; align-items:center; gap:10px;">
+    <button id="btn-install-pwa" class="apk-nav-badge" title="Install App to Home Screen" style="display:none; cursor:pointer; border:none; background:var(--accent); color:#fff;"><i class="fa-solid fa-mobile-screen-button"></i> <span>Install App</span></button>
     <a href="/download/apk" class="apk-nav-badge" title="Download Android App APK" download><i class="fa-brands fa-android"></i> <span>Get App</span></a>
     <div class="theme-switch">
       <button class="theme-btn" data-theme-choice="light" title="Light theme"><i class="fa-solid fa-sun"></i></button>
@@ -235,16 +236,35 @@
       </main>
     </div>
 
-    <!-- Mode 2: Original Official PDF Viewer -->
+    <!-- Mode 2: Original Official PDF Viewer (In-App Canvas Reader) -->
     <div class="pdf-viewer-wrap" id="textbook-pdf-wrap" style="display:none; flex-direction:column; height:calc(100vh - 170px);">
-      <div class="textbook-pdf-toolbar" style="padding:10px 16px; background:var(--bg-elevated); border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center;">
-        <span id="textbook-pdf-title" style="font-weight:600; font-size:0.9rem;">Official Textbook PDF</span>
-        <div style="display:flex; gap:8px;">
-          <a id="btn-textbook-pdf-newtab" class="ghost" href="#" target="_blank"><i class="fa-solid fa-arrow-up-right-from-square"></i> Open in Tab</a>
-          <a id="btn-textbook-pdf-download" class="ghost" href="#" target="_blank" download><i class="fa-solid fa-download"></i> Download Book</a>
+      <div class="textbook-pdf-toolbar" style="padding:10px 16px; background:var(--bg-elevated); border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <div style="display:flex; align-items:center; gap:10px;">
+          <span id="textbook-pdf-title" style="font-weight:600; font-size:0.9rem;">Official Textbook PDF</span>
+          <span id="textbook-offline-badge" class="badge-offline" style="font-size:0.75rem; padding:3px 8px; border-radius:12px; background:var(--bg-card); border:1px solid var(--border);"><i class="fa-solid fa-cloud"></i> Online</span>
+        </div>
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <button id="btn-tb-pdf-prev" class="ghost small-btn" title="Previous Page"><i class="fa-solid fa-chevron-left"></i> Prev</button>
+          <span class="pdf-page-indicator" style="font-size:0.85rem; font-weight:500;">Page <span id="tb-pdf-page-num">1</span> / <span id="tb-pdf-page-count">--</span></span>
+          <button id="btn-tb-pdf-next" class="ghost small-btn" title="Next Page">Next <i class="fa-solid fa-chevron-right"></i></button>
+          <div class="pdf-zoom-group" style="display:inline-flex; align-items:center; gap:4px; margin:0 6px;">
+            <button id="btn-tb-pdf-zoom-out" class="ghost small-btn" title="Zoom out"><i class="fa-solid fa-minus"></i></button>
+            <span id="tb-pdf-zoom-val" style="font-size:0.8rem; min-width:40px; text-align:center;">100%</span>
+            <button id="btn-tb-pdf-zoom-in" class="ghost small-btn" title="Zoom in"><i class="fa-solid fa-plus"></i></button>
+            <button id="btn-tb-pdf-fit" class="ghost small-btn" title="Fit width"><i class="fa-solid fa-arrows-left-right"></i> Fit</button>
+          </div>
+          <button id="btn-textbook-pdf-offline-toggle" class="btn btn-primary small-btn" style="padding:6px 12px; font-size:0.82rem; display:inline-flex; align-items:center; gap:6px;">
+            <i class="fa-solid fa-download"></i> <span>Save Book Offline</span>
+          </button>
         </div>
       </div>
-      <iframe id="textbook-pdf-iframe" class="pdf-frame" src="" title="Official Textbook PDF Viewer" style="width:100%; height:100%; border:none;"></iframe>
+      <div class="pdf-canvas-scroll-container" id="textbook-canvas-container" style="flex:1; overflow:auto; display:flex; flex-direction:column; align-items:center; padding:16px; background:#2c2c2c; position:relative;">
+        <div id="tb-pdf-loading" class="pdf-in-app-spinner" style="position:absolute; top:40%; left:50%; transform:translate(-50%, -50%); color:#fff; text-align:center;">
+          <i class="fa-solid fa-circle-notch fa-spin fa-2x"></i>
+          <p style="margin-top:10px; font-size:0.9rem;">Loading Official Book in App…</p>
+        </div>
+        <canvas id="textbook-pdf-canvas" style="box-shadow:0 4px 18px rgba(0,0,0,0.4); border-radius:4px; background:#fff; max-width:100%;"></canvas>
+      </div>
     </div>
   </section>
 
@@ -291,19 +311,34 @@
       <p class="muted">Loading past year papers and solutions…</p>
     </div>
 
-    <!-- Embedded Paper Modal Viewer -->
+    <!-- Embedded Paper Modal Viewer (In-App Canvas Reader) -->
     <div id="paper-modal" class="paper-modal" style="display:none;">
       <div class="paper-modal-content">
-        <div class="paper-modal-header">
-          <h3 id="paper-modal-title">Document Viewer</h3>
-          <div class="paper-modal-actions">
-            <a id="paper-modal-download" class="ghost small-btn" href="#" target="_blank" download><i class="fa-solid fa-download"></i> Download</a>
-            <a id="paper-modal-tab" class="ghost small-btn" href="#" target="_blank"><i class="fa-solid fa-arrow-up-right-from-square"></i> Open in Tab</a>
-            <button id="paper-modal-close" class="ghost small-btn"><i class="fa-solid fa-xmark"></i> Close</button>
+        <div class="paper-modal-header" style="flex-wrap:wrap; gap:10px;">
+          <div style="display:flex; align-items:center; gap:10px;">
+            <h3 id="paper-modal-title">Document Viewer</h3>
+            <span id="paper-modal-offline-badge" class="badge-offline" style="font-size:0.75rem; padding:3px 8px; border-radius:12px; background:var(--bg-card); border:1px solid var(--border);"><i class="fa-solid fa-cloud"></i> Online</span>
+          </div>
+          <div class="paper-modal-actions" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <button id="btn-paper-pdf-prev" class="ghost small-btn" title="Previous Page"><i class="fa-solid fa-chevron-left"></i> Prev</button>
+            <span style="font-size:0.85rem; font-weight:500;">Page <span id="paper-page-num">1</span> / <span id="paper-page-count">--</span></span>
+            <button id="btn-paper-pdf-next" class="ghost small-btn" title="Next Page">Next <i class="fa-solid fa-chevron-right"></i></button>
+            <div class="pdf-zoom-group" style="display:inline-flex; align-items:center; gap:4px; margin:0 6px;">
+              <button id="btn-paper-pdf-zoom-out" class="ghost small-btn" title="Zoom out"><i class="fa-solid fa-minus"></i></button>
+              <span id="paper-zoom-val" style="font-size:0.8rem; min-width:38px; text-align:center;">100%</span>
+              <button id="btn-paper-pdf-zoom-in" class="ghost small-btn" title="Zoom in"><i class="fa-solid fa-plus"></i></button>
+              <button id="btn-paper-pdf-fit" class="ghost small-btn" title="Fit width"><i class="fa-solid fa-arrows-left-right"></i> Fit</button>
+            </div>
+            <button id="paper-modal-offline-btn" class="btn btn-primary small-btn" style="padding:5px 10px; font-size:0.82rem; display:inline-flex; align-items:center; gap:5px;"><i class="fa-solid fa-download"></i> <span>Save Offline</span></button>
+            <button id="paper-modal-close" class="ghost small-btn" style="margin-left:6px;"><i class="fa-solid fa-xmark"></i> Close</button>
           </div>
         </div>
-        <div class="paper-modal-body">
-          <iframe id="paper-modal-iframe" class="pdf-frame" src=""></iframe>
+        <div class="paper-modal-body" id="paper-modal-body" style="flex:1; overflow:auto; display:flex; flex-direction:column; align-items:center; padding:16px; background:#222; position:relative;">
+          <div id="paper-pdf-loading" class="pdf-in-app-spinner" style="position:absolute; top:40%; left:50%; transform:translate(-50%, -50%); color:#fff; text-align:center;">
+            <i class="fa-solid fa-circle-notch fa-spin fa-2x"></i>
+            <p style="margin-top:10px; font-size:0.9rem;">Rendering in App…</p>
+          </div>
+          <canvas id="paper-modal-canvas" style="box-shadow:0 4px 18px rgba(0,0,0,0.5); border-radius:4px; background:#fff; max-width:100%;"></canvas>
         </div>
       </div>
     </div>
@@ -371,12 +406,25 @@
 
   <!-- ============ PAGE 5: MANAGE ============ -->
   <section class="page" id="page-manage">
-    <!-- Mobile breadcrumb bar (hidden on desktop) -->
-    <div class="manage-mobile-bar" id="manage-mobile-bar" style="display:none;">
-      <button class="manage-back-btn" id="manage-back-btn"><i class="fa-solid fa-arrow-left"></i> <span id="manage-back-label">Back</span></button>
-      <span class="manage-mobile-title" id="manage-mobile-title"></span>
+    <!-- Manage Subnavigation Switcher -->
+    <div class="manage-subnav" style="padding:10px 20px; background:var(--bg-elevated); border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+      <div class="manage-subnav-pills" style="display:flex; gap:8px;">
+        <button class="manage-tab-btn active" id="btn-manage-tab-editor" data-subtab="editor"><i class="fa-solid fa-pen-to-square"></i> Content &amp; Lessons</button>
+        <button class="manage-tab-btn" id="btn-manage-tab-offline" data-subtab="offline"><i class="fa-solid fa-hard-drive"></i> Offline Storage &amp; Downloads</button>
+      </div>
+      <div id="manage-offline-quick-stat" class="muted small" style="font-weight:500;">
+        <i class="fa-solid fa-circle-check" style="color:var(--accent);"></i> In-App Storage
+      </div>
     </div>
-    <div class="manage-layout">
+
+    <!-- Sub-tab 1: Content Editor -->
+    <div id="manage-editor-view" style="display:flex; flex-direction:column; flex:1; height:calc(100% - 50px);">
+      <!-- Mobile breadcrumb bar (hidden on desktop) -->
+      <div class="manage-mobile-bar" id="manage-mobile-bar" style="display:none;">
+        <button class="manage-back-btn" id="manage-back-btn"><i class="fa-solid fa-arrow-left"></i> <span id="manage-back-label">Back</span></button>
+        <span class="manage-mobile-title" id="manage-mobile-title"></span>
+      </div>
+      <div class="manage-layout">
 
       <!-- LEFT: subject list -->
       <aside class="manage-col manage-subjects-col">
@@ -483,7 +531,54 @@
 
           <p id="editor-save-status" class="muted small editor-status"></p>
         </div>
-      </section>
+      </div>
+    </div>
+
+    <!-- Sub-tab 2: In-App Offline Storage & Downloads Manager -->
+    <div id="manage-offline-view" style="display:none; padding:24px 20px; max-width:960px; margin:0 auto; width:100%; overflow-y:auto;">
+      <div class="offline-hero-card" style="background:var(--bg-card); border:1px solid var(--border); border-radius:var(--radius-md); padding:20px; margin-bottom:24px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px;">
+        <div>
+          <h3 style="margin:0 0 6px 0; display:flex; align-items:center; gap:8px;"><i class="fa-solid fa-cloud-arrow-down" style="color:var(--accent);"></i> In-App Offline Storage</h3>
+          <p class="muted small" style="margin:0;">All downloaded books, chapters, and past year papers are stored inside the app for 100% offline access.</p>
+        </div>
+        <div style="display:flex; align-items:center; gap:14px;">
+          <div style="text-align:right;">
+            <div style="font-size:1.3rem; font-weight:700; color:var(--accent);" id="offline-total-size-val">0 MB</div>
+            <div class="muted small" id="offline-total-items-val">0 items cached</div>
+          </div>
+          <button id="btn-clear-all-offline" class="ghost small-btn" style="color:var(--error, #e53e3e); border-color:var(--border);"><i class="fa-solid fa-trash"></i> Clear All</button>
+        </div>
+      </div>
+
+      <div class="offline-category-section" style="margin-bottom:28px;">
+        <h4 style="margin:0 0 12px 0; font-size:1rem; border-bottom:1px solid var(--border); padding-bottom:8px; display:flex; justify-content:space-between; align-items:center;">
+          <span><i class="fa-solid fa-book-bookmark"></i> Official Textbooks</span>
+          <span class="muted small">Book 1 &amp; Book 2</span>
+        </h4>
+        <div id="offline-official-books-list" class="offline-items-list" style="display:flex; flex-direction:column; gap:10px;">
+          <!-- Dynamically populated -->
+        </div>
+      </div>
+
+      <div class="offline-category-section" style="margin-bottom:28px;">
+        <h4 style="margin:0 0 12px 0; font-size:1rem; border-bottom:1px solid var(--border); padding-bottom:8px; display:flex; justify-content:space-between; align-items:center;">
+          <span><i class="fa-solid fa-file-lines"></i> Downloaded Lesson Packages</span>
+          <span class="muted small" id="offline-lessons-count-badge">0 cached</span>
+        </h4>
+        <div id="offline-lessons-list" class="offline-items-list" style="display:flex; flex-direction:column; gap:10px;">
+          <p class="muted small">No lesson chapters cached offline yet. Select a lesson in Notes and click "Download" to cache it.</p>
+        </div>
+      </div>
+
+      <div class="offline-category-section" style="margin-bottom:28px;">
+        <h4 style="margin:0 0 12px 0; font-size:1rem; border-bottom:1px solid var(--border); padding-bottom:8px; display:flex; justify-content:space-between; align-items:center;">
+          <span><i class="fa-solid fa-file-signature"></i> Past Year Papers &amp; Solutions</span>
+          <span class="muted small" id="offline-pyqs-count-badge">0 cached</span>
+        </h4>
+        <div id="offline-pyqs-list" class="offline-items-list" style="display:flex; flex-direction:column; gap:10px;">
+          <p class="muted small">No past year papers cached offline yet.</p>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -509,6 +604,7 @@
 
 <script src="libs/marked/marked.min.js"></script>
 <script src="libs/katex/katex.min.js"></script>
+<script src="libs/pdfjs/pdf.min.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
