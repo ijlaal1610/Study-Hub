@@ -52,10 +52,39 @@ jobs:
           key: ${{ runner.os }}-gradle-${{ hashFiles('android/**/*.gradle*', 'android/gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: ${{ runner.os }}-gradle-
 
-      # ── 5. Debug build (always) ───────────────────────────────────
+      # ── 5. Keystore setup ─────────────────────────────────────────
+      - name: Prepare release keystore
+        run: |
+          if [ -n "${{ secrets.KEYSTORE_BASE64 }}" ]; then
+            echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > android/app/release.keystore
+          else
+            keytool -genkeypair -v -keystore android/app/release.keystore \
+              -alias studyhub -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass ***REDACTED*** -keypass ***REDACTED*** \
+              -dname "CN=StudyHub, OU=Education, O=Lumeza, L=NewDelhi, ST=Delhi, C=IN"
+          fi
+
+      # ── 6. Build debug and release APKs ───────────────────────────
+      - name: Build release APK
+        working-directory: android
+        env:
+          KEYSTORE_PATH: ${{ github.workspace }}/android/app/release.keystore
+          KEYSTORE_PASSWORD: ***REDACTED***
+          KEY_ALIAS: studyhub
+          KEY_PASSWORD: ***REDACTED***
+        run: ./gradlew assembleRelease --no-daemon --stacktrace
+
       - name: Build debug APK
         working-directory: android
         run: ./gradlew assembleDebug --no-daemon --stacktrace
+
+      # ── 7. Upload artifacts ───────────────────────────────────────
+      - name: Upload release APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nios-study-hub-release-${{ github.run_number }}
+          path: android/app/build/outputs/apk/release/*.apk
+          retention-days: 30
 
       - name: Upload debug APK artifact
         uses: actions/upload-artifact@v4
@@ -63,51 +92,6 @@ jobs:
           name: nios-study-hub-debug-${{ github.run_number }}
           path: android/app/build/outputs/apk/debug/*.apk
           retention-days: 14
-
-      # ── 6. Keystore setup (release / tag only) ───────────────────
-      - name: Decode keystore
-        if: startsWith(github.ref, 'refs/tags/')
-        run: |
-          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > android/app/release.keystore
-
-      # ── 7. Release build (tag only) ──────────────────────────────
-      - name: Get version from tag
-        if: startsWith(github.ref, 'refs/tags/')
-        id: version
-        run: |
-          TAG=${GITHUB_REF#refs/tags/v}
-          echo "name=$TAG" >> $GITHUB_OUTPUT
-          # Convert semver to integer versionCode: e.g. 1.2.3 → 10203
-          CODE=$(echo $TAG | awk -F. '{printf "%d%02d%02d", $1, $2, $3}')
-          echo "code=$CODE" >> $GITHUB_OUTPUT
-
-      - name: Build release APK
-        if: startsWith(github.ref, 'refs/tags/')
-        working-directory: android
-        env:
-          KEYSTORE_PATH:     ${{ github.workspace }}/android/app/release.keystore
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS:         ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD:      ${{ secrets.KEY_PASSWORD }}
-        run: |
-          ./gradlew assembleRelease \
-            -PversionName=${{ steps.version.outputs.name }} \
-            -PversionCode=${{ steps.version.outputs.code }} \
-            --no-daemon --stacktrace
-
-      - name: Rename release APK
-        if: startsWith(github.ref, 'refs/tags/')
-        run: |
-          mv android/app/build/outputs/apk/release/app-release.apk \
-             android/app/build/outputs/apk/release/nios-study-hub-${{ steps.version.outputs.name }}.apk
-
-      - name: Upload release APK artifact
-        if: startsWith(github.ref, 'refs/tags/')
-        uses: actions/upload-artifact@v4
-        with:
-          name: nios-study-hub-release-${{ steps.version.outputs.name }}
-          path: android/app/build/outputs/apk/release/nios-study-hub-*.apk
-          retention-days: 90
 
       # ── 8. GitHub Release (tag only) ─────────────────────────────
       - name: Create GitHub Release
