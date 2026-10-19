@@ -1,40 +1,103 @@
-const CACHE_NAME = 'study-hub-static-v2';
-const OFFLINE_CACHE_NAME = 'study-hub-offline-v1';
-const ASSETS_TO_CACHE = [
+const STATIC_CACHE = 'study-hub-static-v3';
+const OFFLINE_STORAGE_CACHE = 'study-hub-offline-v1';
+const RUNTIME_API_CACHE = 'study-hub-runtime-v1';
+
+const STATIC_ASSETS = [
   '/',
   '/index.html',
   '/manifest.webmanifest',
   '/style.css',
   '/app.js',
+  '/apple-touch-icon.png',
+  '/icon.png',
+  '/assets/icons/icon-192.png',
+  '/assets/icons/icon-512.png',
+  '/libs/marked/marked.min.js',
   '/libs/katex/katex.min.css',
-  '/libs/katex/katex.min.js'
+  '/libs/katex/katex.min.js',
+  '/libs/pdfjs/pdf.min.js',
+  '/libs/pdfjs/pdf.worker.min.js'
 ];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS_TO_CACHE))
+    caches.open(STATIC_CACHE).then((cache) => {
+      return cache.addAll(STATIC_ASSETS);
+    })
   );
   self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) => Promise.all(
-      keys.filter((key) => key !== CACHE_NAME && key !== OFFLINE_CACHE_NAME)
-          .map((key) => caches.delete(key))
-    ))
+    caches.keys().then((keys) => {
+      return Promise.all(
+        keys
+          .filter((k) => k !== STATIC_CACHE && k !== OFFLINE_STORAGE_CACHE && k !== RUNTIME_API_CACHE)
+          .map((k) => caches.delete(k))
+      );
+    })
   );
   self.clients.claim();
 });
 
 self.addEventListener('fetch', (event) => {
-  const url = new URL(event.request.url);
-  if (url.origin === location.origin) {
-    if (url.pathname.startsWith('/api/materials/view/')) {
-      return;
-    }
-    event.respondWith(
-      caches.match(event.request).then((cached) => cached || fetch(event.request))
-    );
-  }
+  const req = event.request;
+  if (req.method !== 'GET') return;
+
+  const url = new URL(req.url);
+
+  // Only handle same-origin requests
+  if (url.origin !== self.location.origin) return;
+
+  event.respondWith(
+    (async () => {
+      // 1. Check user-downloaded offline cache first (for books, PDFs, lesson files)
+      const offlineStorage = await caches.open(OFFLINE_STORAGE_CACHE);
+      const offlineMatch = await offlineStorage.match(req);
+      if (offlineMatch) {
+        return offlineMatch;
+      }
+
+      // 2. Check static asset cache
+      const staticMatch = await caches.match(req);
+      if (staticMatch) {
+        return staticMatch;
+      }
+
+      // 3. For runtime API reads (materials, lessons, subjects), check runtime cache or network
+      try {
+        const netResp = await fetch(req);
+        if (netResp && netResp.status === 200) {
+          // Auto-cache successful API reads for offline resilience (excluding large download binaries unless user saved)
+          if (url.pathname.startsWith('/api/subjects') || 
+              url.pathname.startsWith('/api/notes/') ||
+              url.pathname.startsWith('/api/qa/') ||
+              url.pathname.startsWith('/api/mcq/') ||
+              url.pathname.startsWith('/api/pyq/list') ||
+              url.pathname.startsWith('/api/textbook/')) {
+            const runtimeCache = await caches.open(RUNTIME_API_CACHE);
+            runtimeCache.put(req, netResp.clone());
+          }
+        }
+        return netResp;
+      } catch (err) {
+        // Network failed (offline)
+        // Check runtime cache
+        const runtimeCache = await caches.open(RUNTIME_API_CACHE);
+        const runtimeMatch = await runtimeCache.match(req);
+        if (runtimeMatch) {
+          return runtimeMatch;
+        }
+
+        // If navigating to a page, serve the cached index.html shell
+        if (req.mode === 'navigate') {
+          const shell = await caches.match('/index.html');
+          if (shell) return shell;
+        }
+
+        throw err;
+      }
+    })()
+  );
 });

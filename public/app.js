@@ -35,8 +35,9 @@
   }
 
   const CACHE_DB_NAME = 'study-hub-offline-cache';
-  const CACHE_DB_VERSION = 1;
+  const CACHE_DB_VERSION = 2;
   const CACHE_STORE_NAME = 'lessonContent';
+  const FILES_STORE_NAME = 'offlineFiles';
 
   let cacheDbPromise = null;
   function openOfflineCacheDb() {
@@ -44,11 +45,15 @@
     cacheDbPromise = new Promise((resolve, reject) => {
       if (!window.indexedDB) return reject(new Error('IndexedDB is not supported in this browser'));
       const req = window.indexedDB.open(CACHE_DB_NAME, CACHE_DB_VERSION);
-      req.onupgradeneeded = () => {
+      req.onupgradeneeded = (e) => {
         const db = req.result;
         if (!db.objectStoreNames.contains(CACHE_STORE_NAME)) {
           const store = db.createObjectStore(CACHE_STORE_NAME, { keyPath: 'id' });
           store.createIndex('byLesson', 'lessonId', { unique: false });
+        }
+        if (!db.objectStoreNames.contains(FILES_STORE_NAME)) {
+          const fileStore = db.createObjectStore(FILES_STORE_NAME, { keyPath: 'id' });
+          fileStore.createIndex('byCategory', 'category', { unique: false });
         }
       };
       req.onsuccess = () => resolve(req.result);
@@ -60,6 +65,160 @@
     });
     return cacheDbPromise;
   }
+
+  // ---------------------------------------------------------------
+  // Universal Offline Storage Helpers (Cache API + IndexedDB Meta)
+  // ---------------------------------------------------------------
+  async function saveOfflineFile(item) {
+    // item: { id, title, category, url, filename }
+    const res = await fetch(item.url);
+    if (!res.ok) throw new Error(`Download failed: HTTP ${res.status}`);
+
+    if (window.caches) {
+      const cache = await caches.open('study-hub-offline-v1');
+      await cache.put(item.url, res.clone());
+    }
+
+    const blob = await res.blob();
+    const sizeBytes = blob.size;
+    const db = await openOfflineCacheDb();
+    if (db) {
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(FILES_STORE_NAME, 'readwrite');
+        const store = tx.objectStore(FILES_STORE_NAME);
+        store.put({
+          id: item.id || item.url,
+          title: item.title,
+          category: item.category || 'other',
+          url: item.url,
+          filename: item.filename || item.title,
+          sizeBytes: sizeBytes,
+          downloadedAt: new Date().toISOString()
+        });
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    window.dispatchEvent(new CustomEvent('offline-storage-updated'));
+    return sizeBytes;
+  }
+
+  async function isOfflineFileSaved(url) {
+    if (!url) return false;
+    if (window.caches) {
+      const cache = await caches.open('study-hub-offline-v1');
+      const match = await cache.match(url);
+      if (match) return true;
+    }
+    const db = await openOfflineCacheDb();
+    if (db) {
+      return new Promise((resolve) => {
+        const tx = db.transaction(FILES_STORE_NAME, 'readonly');
+        const store = tx.objectStore(FILES_STORE_NAME);
+        const req = store.get(url);
+        req.onsuccess = () => resolve(!!req.result);
+        req.onerror = () => resolve(false);
+      });
+    }
+    return false;
+  }
+
+  async function deleteOfflineFile(id, url) {
+    if (window.caches && url) {
+      const cache = await caches.open('study-hub-offline-v1');
+      await cache.delete(url);
+    }
+    const db = await openOfflineCacheDb();
+    if (db) {
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(FILES_STORE_NAME, 'readwrite');
+        const store = tx.objectStore(FILES_STORE_NAME);
+        store.delete(id || url);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+    window.dispatchEvent(new CustomEvent('offline-storage-updated'));
+  }
+
+  async function getAllOfflineFiles() {
+    const db = await openOfflineCacheDb();
+    if (!db) return [];
+    return new Promise((resolve) => {
+      const tx = db.transaction(FILES_STORE_NAME, 'readonly');
+      const store = tx.objectStore(FILES_STORE_NAME);
+      const req = store.getAll();
+      req.onsuccess = () => resolve(req.result || []);
+      req.onerror = () => resolve([]);
+    });
+  }
+
+  async function getAllCachedLessons() {
+    const db = await openOfflineCacheDb();
+    if (!db) return [];
+    return new Promise((resolve) => {
+      const tx = db.transaction(CACHE_STORE_NAME, 'readonly');
+      const store = tx.objectStore(CACHE_STORE_NAME);
+      const req = store.getAll();
+      req.onsuccess = () => {
+        const items = req.result || [];
+        const byLesson = {};
+        for (const it of items) {
+          if (!byLesson[it.lessonId]) {
+            byLesson[it.lessonId] = {
+              lessonId: it.lessonId,
+              subjectKey: it.subjectKey,
+              lessonNumber: it.lessonNumber,
+              types: [],
+              updatedAt: it.updatedAt,
+              sizeBytes: 0
+            };
+          }
+          byLesson[it.lessonId].types.push(it.type);
+          byLesson[it.lessonId].sizeBytes += (it.content ? it.content.length : 0);
+        }
+        resolve(Object.values(byLesson));
+      };
+      req.onerror = () => resolve([]);
+    });
+  }
+
+  async function deleteOfflineLesson(lessonId) {
+    const db = await openOfflineCacheDb();
+    if (!db) return;
+    return new Promise((resolve) => {
+      const tx = db.transaction(CACHE_STORE_NAME, 'readwrite');
+      const store = tx.objectStore(CACHE_STORE_NAME);
+      for (const type of ['notes', 'qa', 'mcq']) {
+        store.delete(`${lessonId}:${type}`);
+      }
+      tx.oncomplete = () => {
+        window.dispatchEvent(new CustomEvent('offline-storage-updated'));
+        resolve();
+      };
+      tx.onerror = () => resolve();
+    });
+  }
+
+  async function clearAllOfflineStorage() {
+    if (window.caches) {
+      await caches.delete('study-hub-offline-v1');
+      await caches.delete('study-hub-runtime-v1');
+    }
+    const db = await openOfflineCacheDb();
+    if (db) {
+      await new Promise((resolve) => {
+        const tx = db.transaction([CACHE_STORE_NAME, FILES_STORE_NAME], 'readwrite');
+        tx.objectStore(CACHE_STORE_NAME).clear();
+        tx.objectStore(FILES_STORE_NAME).clear();
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+      });
+    }
+    window.dispatchEvent(new CustomEvent('offline-storage-updated'));
+  }
+
 
   function lessonCacheId(subjectKey, lessonNumber, type) {
     return `${subjectKey}:${lessonNumber}:${type}`;
@@ -200,7 +359,54 @@
     }
   }
 
+  let deferredInstallPrompt = null;
+  function initPwaInstall() {
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      const btn = document.getElementById('btn-install-pwa');
+      if (btn) btn.style.display = 'inline-flex';
+    });
+
+    window.addEventListener('appinstalled', () => {
+      deferredInstallPrompt = null;
+      const btn = document.getElementById('btn-install-pwa');
+      if (btn) btn.style.display = 'none';
+      console.log('[PWA] Study Hub was installed successfully');
+    });
+
+    const installBtn = document.getElementById('btn-install-pwa');
+    if (installBtn && !installBtn.dataset.bound) {
+      installBtn.dataset.bound = 'true';
+      installBtn.addEventListener('click', async () => {
+        if (deferredInstallPrompt) {
+          deferredInstallPrompt.prompt();
+          const { outcome } = await deferredInstallPrompt.userChoice;
+          if (outcome === 'accepted') {
+            installBtn.style.display = 'none';
+          }
+          deferredInstallPrompt = null;
+        } else {
+          const isIOS = /ipad|iphone|ipod/.test(navigator.userAgent.toLowerCase());
+          if (isIOS) {
+            alert("To install Study Hub on iOS (iPhone/iPad):\n1. Tap the Share button (square with arrow) at the bottom of Safari.\n2. Scroll down and tap 'Add to Home Screen'.");
+          } else {
+            alert("To install Study Hub:\nOpen your browser menu (⋮) and tap 'Install app' or 'Add to Home Screen'.");
+          }
+        }
+      });
+    }
+
+    const isIOS = /ipad|iphone|ipod/.test(navigator.userAgent.toLowerCase());
+    const isStandalone = window.navigator.standalone || window.matchMedia('(display-mode: standalone)').matches;
+    if (isIOS && !isStandalone) {
+      const btn = document.getElementById('btn-install-pwa');
+      if (btn) btn.style.display = 'inline-flex';
+    }
+  }
+
   async function registerServiceWorker() {
+    initPwaInstall();
     if (!('serviceWorker' in navigator)) return;
     try {
       await navigator.serviceWorker.register('/sw.js');
@@ -1601,29 +1807,280 @@
     }
   }
 
-  function updateTextbookPdf(subjectKey, lessonNumber) {
+  // ---------------------------------------------------------------
+  // In-App PDF.js Viewer Engine
+  // ---------------------------------------------------------------
+  if (window.pdfjsLib) {
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'libs/pdfjs/pdf.worker.min.js';
+  }
+
+  function createPdfViewer(config) {
+    const {
+      canvasId,
+      loadingId,
+      pageNumId,
+      pageCountId,
+      zoomValId,
+      containerId,
+      prevBtnId,
+      nextBtnId,
+      zoomInBtnId,
+      zoomOutBtnId,
+      fitBtnId
+    } = config;
+
+    let pdfDoc = null;
+    let pageNum = 1;
+    let zoomScale = 1.0;
+    let renderTask = null;
+    let currentUrl = null;
+
+    const canvas = document.getElementById(canvasId);
+    const loading = document.getElementById(loadingId);
+    const pageNumEl = document.getElementById(pageNumId);
+    const pageCountEl = document.getElementById(pageCountId);
+    const zoomValEl = document.getElementById(zoomValId);
+    const container = document.getElementById(containerId);
+
+    async function renderPage(num) {
+      if (!pdfDoc || !canvas) return;
+      if (renderTask) {
+        try { renderTask.cancel(); } catch (_) {}
+        renderTask = null;
+      }
+
+      try {
+        const page = await pdfDoc.getPage(num);
+        let scale = zoomScale;
+        if (container && container.clientWidth) {
+          const unscaled = page.getViewport({ scale: 1.0 });
+          const targetW = Math.max(300, Math.min(container.clientWidth - 40, 960));
+          scale = (targetW / unscaled.width) * zoomScale;
+        }
+
+        const dpr = window.devicePixelRatio || 1;
+        const viewport = page.getViewport({ scale: scale * dpr });
+
+        canvas.width = viewport.width;
+        canvas.height = viewport.height;
+        canvas.style.width = `${viewport.width / dpr}px`;
+        canvas.style.height = `${viewport.height / dpr}px`;
+
+        const ctx = canvas.getContext('2d');
+        const renderContext = {
+          canvasContext: ctx,
+          viewport: viewport
+        };
+
+        renderTask = page.render(renderContext);
+        await renderTask.promise;
+        renderTask = null;
+
+        if (pageNumEl) pageNumEl.textContent = num;
+        if (zoomValEl) zoomValEl.textContent = `${Math.round(zoomScale * 100)}%`;
+      } catch (err) {
+        if (err && err.name !== 'RenderingCancelledException') {
+          console.error('[PDF Viewer] Render error:', err);
+        }
+      }
+    }
+
+    async function load(url) {
+      if (!window.pdfjsLib) {
+        if (loading) loading.innerHTML = '<p class="error">PDF viewer library not available.</p>';
+        return;
+      }
+      currentUrl = url;
+      pageNum = 1;
+      zoomScale = 1.0;
+
+      if (loading) {
+        loading.style.display = 'block';
+        loading.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin fa-2x"></i><p style="margin-top:10px; font-size:0.9rem;">Loading document in app…</p>';
+      }
+      if (canvas) canvas.style.display = 'none';
+
+      try {
+        if (pdfDoc) {
+          try { pdfDoc.destroy(); } catch (_) {}
+          pdfDoc = null;
+        }
+
+        const loadingTask = window.pdfjsLib.getDocument(url);
+        pdfDoc = await loadingTask.promise;
+
+        if (pageCountEl) pageCountEl.textContent = pdfDoc.numPages;
+        if (pageNumEl) pageNumEl.textContent = 1;
+        if (zoomValEl) zoomValEl.textContent = '100%';
+
+        if (loading) loading.style.display = 'none';
+        if (canvas) canvas.style.display = 'block';
+
+        await renderPage(1);
+      } catch (err) {
+        if (loading) {
+          loading.style.display = 'block';
+          loading.innerHTML = `
+            <div style="padding:16px; background:rgba(0,0,0,0.6); border-radius:8px;">
+              <p style="color:#ff6b6b; font-weight:600;"><i class="fa-solid fa-circle-exclamation"></i> Could not display document</p>
+              <p class="muted small">${escapeHtml(err.message)}</p>
+            </div>
+          `;
+        }
+      }
+    }
+
+    function nextPage() {
+      if (!pdfDoc || pageNum >= pdfDoc.numPages) return;
+      pageNum++;
+      renderPage(pageNum);
+    }
+
+    function prevPage() {
+      if (!pdfDoc || pageNum <= 1) return;
+      pageNum--;
+      renderPage(pageNum);
+    }
+
+    function zoomIn() {
+      if (zoomScale < 2.5) {
+        zoomScale += 0.2;
+        renderPage(pageNum);
+      }
+    }
+
+    function zoomOut() {
+      if (zoomScale > 0.5) {
+        zoomScale -= 0.2;
+        renderPage(pageNum);
+      }
+    }
+
+    function fitWidth() {
+      zoomScale = 1.0;
+      renderPage(pageNum);
+    }
+
+    // Bind navigation buttons once
+    const prevBtn = document.getElementById(prevBtnId);
+    if (prevBtn && !prevBtn.dataset.bound) {
+      prevBtn.dataset.bound = 'true';
+      prevBtn.addEventListener('click', prevPage);
+    }
+    const nextBtn = document.getElementById(nextBtnId);
+    if (nextBtn && !nextBtn.dataset.bound) {
+      nextBtn.dataset.bound = 'true';
+      nextBtn.addEventListener('click', nextPage);
+    }
+    const zoomInBtn = document.getElementById(zoomInBtnId);
+    if (zoomInBtn && !zoomInBtn.dataset.bound) {
+      zoomInBtn.dataset.bound = 'true';
+      zoomInBtn.addEventListener('click', zoomIn);
+    }
+    const zoomOutBtn = document.getElementById(zoomOutBtnId);
+    if (zoomOutBtn && !zoomOutBtn.dataset.bound) {
+      zoomOutBtn.dataset.bound = 'true';
+      zoomOutBtn.addEventListener('click', zoomOut);
+    }
+    const fitBtn = document.getElementById(fitBtnId);
+    if (fitBtn && !fitBtn.dataset.bound) {
+      fitBtn.dataset.bound = 'true';
+      fitBtn.addEventListener('click', fitWidth);
+    }
+
+    return { load, renderPage, nextPage, prevPage, zoomIn, zoomOut, fitWidth };
+  }
+
+  let textbookPdfViewer = null;
+
+  async function updateTextbookPdf(subjectKey, lessonNumber) {
+    if (!textbookPdfViewer) {
+      textbookPdfViewer = createPdfViewer({
+        canvasId: 'textbook-pdf-canvas',
+        loadingId: 'tb-pdf-loading',
+        pageNumId: 'tb-pdf-page-num',
+        pageCountId: 'tb-pdf-page-count',
+        zoomValId: 'tb-pdf-zoom-val',
+        containerId: 'textbook-canvas-container',
+        prevBtnId: 'btn-tb-pdf-prev',
+        nextBtnId: 'btn-tb-pdf-next',
+        zoomInBtnId: 'btn-tb-pdf-zoom-in',
+        zoomOutBtnId: 'btn-tb-pdf-zoom-out',
+        fitBtnId: 'btn-tb-pdf-fit'
+      });
+    }
+
     const isBook1 = lessonNumber <= 17;
     const pdfFilename = isBook1 ? 'Economics_Book_1_Official.pdf' : 'Economics_Book_2_Official.pdf';
     const pdfUrl = `/api/materials/view/${encodeURIComponent(subjectKey)}/${encodeURIComponent(pdfFilename)}`;
-    const pdfIframe = document.getElementById('textbook-pdf-iframe');
-    const pdfTitle = document.getElementById('textbook-pdf-title');
-    const btnNewTab = document.getElementById('btn-textbook-pdf-newtab');
-    const btnDownload = document.getElementById('btn-textbook-pdf-download');
+    const bookTitle = isBook1 
+      ? 'Official NIOS Economics Book 1 (Modules I – IV, Lessons 1 to 17)'
+      : 'Official NIOS Economics Book 2 (Modules V – IX, Lessons 18 to 29)';
 
-    if (pdfIframe && pdfIframe.src !== window.location.origin + pdfUrl) {
-      pdfIframe.src = pdfUrl;
+    const pdfTitle = document.getElementById('textbook-pdf-title');
+    if (pdfTitle) pdfTitle.textContent = bookTitle;
+
+    const offlineBadge = document.getElementById('textbook-offline-badge');
+    const offlineToggleBtn = document.getElementById('btn-textbook-pdf-offline-toggle');
+
+    async function refreshOfflineState() {
+      const isSaved = await isOfflineFileSaved(pdfUrl);
+      if (offlineBadge) {
+        if (isSaved) {
+          offlineBadge.className = 'badge-offline saved';
+          offlineBadge.innerHTML = '<i class="fa-solid fa-circle-check"></i> Saved Offline';
+        } else {
+          offlineBadge.className = 'badge-offline';
+          offlineBadge.innerHTML = '<i class="fa-solid fa-cloud"></i> Online';
+        }
+      }
+      if (offlineToggleBtn) {
+        if (isSaved) {
+          offlineToggleBtn.className = 'btn ghost small-btn';
+          offlineToggleBtn.innerHTML = '<i class="fa-solid fa-trash"></i> <span>Delete Offline</span>';
+        } else {
+          offlineToggleBtn.className = 'btn btn-primary small-btn';
+          offlineToggleBtn.innerHTML = '<i class="fa-solid fa-download"></i> <span>Save Book Offline</span>';
+        }
+      }
     }
-    if (pdfTitle) {
-      pdfTitle.textContent = isBook1 
-        ? 'Official NIOS Economics Book 1 (Modules I – IV, Lessons 1 to 17)'
-        : 'Official NIOS Economics Book 2 (Modules V – IX, Lessons 18 to 29)';
+
+    await refreshOfflineState();
+
+    if (offlineToggleBtn && !offlineToggleBtn.dataset.bound) {
+      offlineToggleBtn.dataset.bound = 'true';
+      offlineToggleBtn.addEventListener('click', async () => {
+        const isSaved = await isOfflineFileSaved(pdfUrl);
+        if (isSaved) {
+          if (confirm(`Remove ${isBook1 ? 'Book 1' : 'Book 2'} from in-app offline storage?`)) {
+            await deleteOfflineFile(pdfUrl, pdfUrl);
+            await refreshOfflineState();
+          }
+        } else {
+          offlineToggleBtn.disabled = true;
+          offlineToggleBtn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Saving…';
+          try {
+            await saveOfflineFile({
+              id: pdfUrl,
+              title: bookTitle,
+              category: 'official-book',
+              url: pdfUrl,
+              filename: pdfFilename
+            });
+          } catch (err) {
+            alert('Failed to save offline: ' + err.message);
+          } finally {
+            offlineToggleBtn.disabled = false;
+            await refreshOfflineState();
+          }
+        }
+      });
     }
-    if (btnNewTab) btnNewTab.href = pdfUrl;
-    if (btnDownload) {
-      btnDownload.href = pdfUrl;
-      btnDownload.download = pdfFilename;
-    }
+
+    // Load PDF in app
+    textbookPdfViewer.load(pdfUrl);
   }
+
 
   function buildTextbookOutline(articleEl, tocEl) {
     if (!articleEl || !tocEl) return;
@@ -1754,7 +2211,19 @@
       btnClose.dataset.bound = 'true';
       btnClose.addEventListener('click', () => {
         modal.style.display = 'none';
-        document.getElementById('paper-modal-iframe').src = '';
+      });
+    }
+
+    // Close on background click
+    if (modal && !modal.dataset.bound) {
+      modal.dataset.bound = 'true';
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) modal.style.display = 'none';
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && modal.style.display === 'flex') {
+          modal.style.display = 'none';
+        }
       });
     }
 
@@ -1769,13 +2238,13 @@
     try {
       const data = await apiGet(`/api/materials/${encodeURIComponent(subjectKey)}`);
       pyqMaterials = (data.materials || []).filter(m => m.category !== 'mindmap');
-      renderPyqGrid();
+      await renderPyqGrid();
     } catch (err) {
       container.innerHTML = `<p class="error">Failed to load materials: ${escapeHtml(err.message)}</p>`;
     }
   }
 
-  function renderPyqGrid() {
+  async function renderPyqGrid() {
     const container = document.getElementById('pyq-grid-container');
     if (!container) return;
 
@@ -1797,7 +2266,15 @@
 
     const subjectKey = document.getElementById('pyq-subject-select').value || 'Economics_Class12';
 
-    container.innerHTML = filtered.map(item => {
+    // Check offline status for all filtered items in parallel
+    const offlineStatuses = await Promise.all(
+      filtered.map(item => {
+        const viewUrl = `/api/materials/view/${encodeURIComponent(subjectKey)}/${encodeURIComponent(item.filename)}`;
+        return isOfflineFileSaved(viewUrl);
+      })
+    );
+
+    container.innerHTML = filtered.map((item, idx) => {
       let icon = 'fa-file-lines';
       let tagClass = 'tag-paper';
       let tagLabel = 'Exam Paper';
@@ -1825,19 +2302,21 @@
       }
 
       const viewUrl = `/api/materials/view/${encodeURIComponent(subjectKey)}/${encodeURIComponent(item.filename)}`;
+      const isSaved = offlineStatuses[idx];
 
       return `
         <div class="pyq-card">
           <div class="pyq-card-top">
             <span class="pyq-badge ${tagClass}"><i class="fa-solid ${icon}"></i> ${tagLabel}</span>
-            <span class="pyq-size">${escapeHtml(item.sizeFormatted)}</span>
+            <div style="display:flex; align-items:center; gap:6px;">
+              ${isSaved ? '<span class="badge-offline saved" style="font-size:0.7rem;"><i class="fa-solid fa-circle-check"></i> Offline</span>' : ''}
+              <span class="pyq-size">${escapeHtml(item.sizeFormatted)}</span>
+            </div>
           </div>
           <h4 class="pyq-card-title">${escapeHtml(item.title)}</h4>
           <p class="pyq-filename small muted">${escapeHtml(item.filename)}</p>
           <div class="pyq-card-actions">
-            <button class="btn btn-sm btn-primary open-paper-btn" data-url="${viewUrl}" data-title="${escapeAttr(item.title)}"><i class="fa-solid fa-eye"></i> View Document</button>
-            <a class="btn btn-sm ghost" href="${viewUrl}" target="_blank" download="${escapeAttr(item.filename)}" title="Download PDF"><i class="fa-solid fa-download"></i></a>
-            <a class="btn btn-sm ghost" href="${viewUrl}" target="_blank" title="Open in new tab"><i class="fa-solid fa-arrow-up-right-from-square"></i></a>
+            <button class="btn btn-sm btn-primary open-paper-btn" data-url="${viewUrl}" data-title="${escapeAttr(item.title)}" data-filename="${escapeAttr(item.filename)}"><i class="fa-solid fa-book-open"></i> Read In App</button>
           </div>
         </div>
       `;
@@ -1847,19 +2326,96 @@
       btn.addEventListener('click', () => {
         const url = btn.dataset.url;
         const title = btn.dataset.title;
-        openPaperModal(url, title);
+        const filename = btn.dataset.filename;
+        openPaperModal(url, title, filename);
       });
     });
   }
 
-  function openPaperModal(url, title) {
+  let paperPdfViewer = null;
+
+  async function openPaperModal(url, title, filename) {
     const modal = document.getElementById('paper-modal');
     if (!modal) return;
     document.getElementById('paper-modal-title').textContent = title;
-    document.getElementById('paper-modal-iframe').src = url;
-    document.getElementById('paper-modal-download').href = url;
-    document.getElementById('paper-modal-tab').href = url;
+
+    if (!paperPdfViewer) {
+      paperPdfViewer = createPdfViewer({
+        canvasId: 'paper-modal-canvas',
+        loadingId: 'paper-pdf-loading',
+        pageNumId: 'paper-page-num',
+        pageCountId: 'paper-page-count',
+        zoomValId: 'paper-zoom-val',
+        containerId: 'paper-modal-body',
+        prevBtnId: 'btn-paper-pdf-prev',
+        nextBtnId: 'btn-paper-pdf-next',
+        zoomInBtnId: 'btn-paper-pdf-zoom-in',
+        zoomOutBtnId: 'btn-paper-pdf-zoom-out',
+        fitBtnId: 'btn-paper-pdf-fit'
+      });
+    }
+
+    const offlineBadge = document.getElementById('paper-modal-offline-badge');
+    const offlineBtn = document.getElementById('paper-modal-offline-btn');
+
+    async function refreshPaperOfflineState() {
+      const isSaved = await isOfflineFileSaved(url);
+      if (offlineBadge) {
+        if (isSaved) {
+          offlineBadge.className = 'badge-offline saved';
+          offlineBadge.innerHTML = '<i class="fa-solid fa-circle-check"></i> Saved Offline';
+        } else {
+          offlineBadge.className = 'badge-offline';
+          offlineBadge.innerHTML = '<i class="fa-solid fa-cloud"></i> Online';
+        }
+      }
+      if (offlineBtn) {
+        if (isSaved) {
+          offlineBtn.className = 'btn ghost small-btn';
+          offlineBtn.innerHTML = '<i class="fa-solid fa-trash"></i> <span>Delete Offline</span>';
+        } else {
+          offlineBtn.className = 'btn btn-primary small-btn';
+          offlineBtn.innerHTML = '<i class="fa-solid fa-download"></i> <span>Save Offline</span>';
+        }
+      }
+    }
+
+    await refreshPaperOfflineState();
+
+    if (offlineBtn && !offlineBtn.dataset.bound) {
+      offlineBtn.dataset.bound = 'true';
+      offlineBtn.addEventListener('click', async () => {
+        const isSaved = await isOfflineFileSaved(url);
+        if (isSaved) {
+          if (confirm(`Remove "${title}" from in-app offline storage?`)) {
+            await deleteOfflineFile(url, url);
+            await refreshPaperOfflineState();
+            await renderPyqGrid();
+          }
+        } else {
+          offlineBtn.disabled = true;
+          offlineBtn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Saving…';
+          try {
+            await saveOfflineFile({
+              id: url,
+              title: title,
+              category: 'pyq',
+              url: url,
+              filename: filename || title
+            });
+          } catch (err) {
+            alert('Failed to save offline: ' + err.message);
+          } finally {
+            offlineBtn.disabled = false;
+            await refreshPaperOfflineState();
+            await renderPyqGrid();
+          }
+        }
+      });
+    }
+
     modal.style.display = 'flex';
+    paperPdfViewer.load(url);
   }
 
   // ---------------------------------------------------------------
@@ -1912,6 +2468,37 @@
         }
       });
     });
+    // Manage subtabs: Editor vs Offline Storage
+    const btnEditorTab = document.getElementById('btn-manage-tab-editor');
+    const btnOfflineTab = document.getElementById('btn-manage-tab-offline');
+    const editorView = document.getElementById('manage-editor-view');
+    const offlineView = document.getElementById('manage-offline-view');
+
+    if (btnEditorTab && !btnEditorTab.dataset.bound) {
+      btnEditorTab.dataset.bound = 'true';
+      btnEditorTab.addEventListener('click', () => {
+        btnEditorTab.classList.add('active');
+        if (btnOfflineTab) btnOfflineTab.classList.remove('active');
+        if (editorView) editorView.style.display = 'flex';
+        if (offlineView) offlineView.style.display = 'none';
+      });
+    }
+    if (btnOfflineTab && !btnOfflineTab.dataset.bound) {
+      btnOfflineTab.dataset.bound = 'true';
+      btnOfflineTab.addEventListener('click', () => {
+        btnOfflineTab.classList.add('active');
+        if (btnEditorTab) btnEditorTab.classList.remove('active');
+        if (editorView) editorView.style.display = 'none';
+        if (offlineView) offlineView.style.display = 'block';
+        renderOfflineStorageManager();
+      });
+    }
+
+    window.addEventListener('offline-storage-updated', () => {
+      if (offlineView && offlineView.style.display !== 'none') {
+        renderOfflineStorageManager();
+      }
+    });
   }
 
   async function loadManagePage() {
@@ -1920,6 +2507,225 @@
     } catch (_) { manage.subjects = state.subjects; }
     renderManageSubjectsList();
     setManageMobileDepth(0);
+    renderOfflineStorageManager();
+  }
+
+  async function renderOfflineStorageManager() {
+    const totalSizeEl = document.getElementById('offline-total-size-val');
+    const totalItemsEl = document.getElementById('offline-total-items-val');
+    const quickStatEl = document.getElementById('manage-offline-quick-stat');
+    const clearAllBtn = document.getElementById('btn-clear-all-offline');
+    const booksContainer = document.getElementById('offline-official-books-list');
+    const lessonsContainer = document.getElementById('offline-lessons-list');
+    const pyqsContainer = document.getElementById('offline-pyqs-list');
+    const lessonsBadge = document.getElementById('offline-lessons-count-badge');
+    const pyqsBadge = document.getElementById('offline-pyqs-count-badge');
+
+    const [files, cachedLessons] = await Promise.all([
+      getAllOfflineFiles(),
+      getAllCachedLessons()
+    ]);
+
+    let totalBytes = 0;
+    files.forEach(f => { totalBytes += (f.sizeBytes || 0); });
+    cachedLessons.forEach(l => { totalBytes += (l.sizeBytes || 0); });
+
+    const totalMB = (totalBytes / (1024 * 1024)).toFixed(1);
+    const totalCount = files.length + cachedLessons.length;
+
+    if (totalSizeEl) totalSizeEl.textContent = `${totalMB} MB`;
+    if (totalItemsEl) totalItemsEl.textContent = `${totalCount} item${totalCount === 1 ? '' : 's'} cached`;
+    if (quickStatEl) quickStatEl.innerHTML = `<i class="fa-solid fa-hard-drive" style="color:var(--accent);"></i> ${totalMB} MB in app storage`;
+
+    if (clearAllBtn && !clearAllBtn.dataset.bound) {
+      clearAllBtn.dataset.bound = 'true';
+      clearAllBtn.addEventListener('click', async () => {
+        if (confirm('Clear all in-app offline storage? This removes all downloaded books, lessons, and papers from this device.')) {
+          await clearAllOfflineStorage();
+          await renderOfflineStorageManager();
+        }
+      });
+    }
+
+    // 1. Official Textbooks list
+    const subjectKey = 'Economics_Class12';
+    const officialBooks = [
+      {
+        id: `/api/materials/view/${encodeURIComponent(subjectKey)}/Economics_Book_1_Official.pdf`,
+        url: `/api/materials/view/${encodeURIComponent(subjectKey)}/Economics_Book_1_Official.pdf`,
+        filename: 'Economics_Book_1_Official.pdf',
+        title: 'NIOS Economics Book 1 (Modules I – IV, Lessons 1 to 17)',
+        lessonNumber: 1
+      },
+      {
+        id: `/api/materials/view/${encodeURIComponent(subjectKey)}/Economics_Book_2_Official.pdf`,
+        url: `/api/materials/view/${encodeURIComponent(subjectKey)}/Economics_Book_2_Official.pdf`,
+        filename: 'Economics_Book_2_Official.pdf',
+        title: 'NIOS Economics Book 2 (Modules V – IX, Lessons 18 to 29)',
+        lessonNumber: 18
+      }
+    ];
+
+    if (booksContainer) {
+      booksContainer.innerHTML = '';
+      for (const b of officialBooks) {
+        const cachedMeta = files.find(f => f.url === b.url);
+        const isSaved = !!cachedMeta;
+        const sizeStr = cachedMeta ? `${(cachedMeta.sizeBytes / (1024 * 1024)).toFixed(1)} MB` : '~1.5 MB';
+
+        const row = document.createElement('div');
+        row.className = 'offline-item-card';
+        row.innerHTML = `
+          <div class="offline-item-info">
+            <div class="offline-item-title">${escapeHtml(b.title)}</div>
+            <div class="offline-item-meta">
+              <span><i class="fa-solid fa-file-pdf"></i> PDF</span>
+              <span>•</span>
+              <span>${sizeStr}</span>
+              <span>•</span>
+              <span class="badge-offline ${isSaved ? 'saved' : ''}">${isSaved ? '<i class="fa-solid fa-circle-check"></i> Available Offline' : '<i class="fa-solid fa-cloud"></i> Not Downloaded'}</span>
+            </div>
+          </div>
+          <div class="offline-item-actions">
+            <button class="btn btn-sm btn-primary read-book-btn" title="Open in app reader"><i class="fa-solid fa-book-open"></i> Read In App</button>
+            ${isSaved ? `<button class="btn btn-sm ghost del-book-btn" style="color:var(--error, #e53e3e);" title="Remove from offline"><i class="fa-solid fa-trash"></i></button>` : `<button class="btn btn-sm ghost save-book-btn" title="Download for offline"><i class="fa-solid fa-download"></i> Save</button>`}
+          </div>
+        `;
+
+        row.querySelector('.read-book-btn').addEventListener('click', () => {
+          navigateTo('textbook');
+          const lesSel = document.getElementById('textbook-lesson-select');
+          if (lesSel) {
+            lesSel.value = b.lessonNumber;
+          }
+          const btnPdf = document.getElementById('btn-tb-mode-pdf');
+          if (btnPdf) btnPdf.click();
+        });
+
+        const delBtn = row.querySelector('.del-book-btn');
+        if (delBtn) {
+          delBtn.addEventListener('click', async () => {
+            if (confirm(`Remove "${b.title}" from offline storage?`)) {
+              await deleteOfflineFile(b.url, b.url);
+              await renderOfflineStorageManager();
+            }
+          });
+        }
+
+        const saveBtn = row.querySelector('.save-book-btn');
+        if (saveBtn) {
+          saveBtn.addEventListener('click', async () => {
+            saveBtn.disabled = true;
+            saveBtn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i>';
+            try {
+              await saveOfflineFile({
+                id: b.url,
+                title: b.title,
+                category: 'official-book',
+                url: b.url,
+                filename: b.filename
+              });
+            } catch (err) {
+              alert('Download failed: ' + err.message);
+            } finally {
+              await renderOfflineStorageManager();
+            }
+          });
+        }
+
+        booksContainer.appendChild(row);
+      }
+    }
+
+    // 2. Cached Lessons list
+    if (lessonsContainer) {
+      if (cachedLessons.length === 0) {
+        lessonsContainer.innerHTML = '<p class="muted small">No lesson chapters cached offline yet. In the Notes reader, click "Download" to save any lesson offline.</p>';
+        if (lessonsBadge) lessonsBadge.textContent = '0 cached';
+      } else {
+        if (lessonsBadge) lessonsBadge.textContent = `${cachedLessons.length} cached`;
+        lessonsContainer.innerHTML = '';
+        cachedLessons.forEach(l => {
+          const row = document.createElement('div');
+          row.className = 'offline-item-card';
+          const sizeKb = (l.sizeBytes / 1024).toFixed(1);
+          row.innerHTML = `
+            <div class="offline-item-info">
+              <div class="offline-item-title">Lesson ${l.lessonNumber} (${escapeHtml(l.subjectKey)})</div>
+              <div class="offline-item-meta">
+                <span>Includes: ${l.types.join(', ').toUpperCase()}</span>
+                <span>•</span>
+                <span>${sizeKb} KB</span>
+                <span>•</span>
+                <span class="badge-offline saved"><i class="fa-solid fa-circle-check"></i> Cached</span>
+              </div>
+            </div>
+            <div class="offline-item-actions">
+              <button class="btn btn-sm btn-primary open-les-btn" title="Open in reader"><i class="fa-solid fa-book-open"></i> Read</button>
+              <button class="btn btn-sm ghost del-les-btn" style="color:var(--error, #e53e3e);" title="Delete cached lesson"><i class="fa-solid fa-trash"></i></button>
+            </div>
+          `;
+
+          row.querySelector('.open-les-btn').addEventListener('click', () => {
+            navigateTo('reader');
+            selectLessonByNumber(l.lessonNumber);
+          });
+
+          row.querySelector('.del-les-btn').addEventListener('click', async () => {
+            if (confirm(`Delete cached offline data for Lesson ${l.lessonNumber}?`)) {
+              await deleteOfflineLesson(l.lessonId);
+              await renderOfflineStorageManager();
+            }
+          });
+
+          lessonsContainer.appendChild(row);
+        });
+      }
+    }
+
+    // 3. PYQs and Other Files list
+    const pyqFiles = files.filter(f => f.category !== 'official-book');
+    if (pyqsContainer) {
+      if (pyqFiles.length === 0) {
+        pyqsContainer.innerHTML = '<p class="muted small">No past year papers or DPPs saved offline yet. Browse the PYQ Vault and click "Save Offline" on any paper.</p>';
+        if (pyqsBadge) pyqsBadge.textContent = '0 cached';
+      } else {
+        if (pyqsBadge) pyqsBadge.textContent = `${pyqFiles.length} cached`;
+        pyqsContainer.innerHTML = '';
+        pyqFiles.forEach(f => {
+          const row = document.createElement('div');
+          row.className = 'offline-item-card';
+          const sizeMb = (f.sizeBytes / (1024 * 1024)).toFixed(1);
+          row.innerHTML = `
+            <div class="offline-item-info">
+              <div class="offline-item-title">${escapeHtml(f.title)}</div>
+              <div class="offline-item-meta">
+                <span>${sizeMb} MB</span>
+                <span>•</span>
+                <span class="badge-offline saved"><i class="fa-solid fa-circle-check"></i> Available Offline</span>
+              </div>
+            </div>
+            <div class="offline-item-actions">
+              <button class="btn btn-sm btn-primary read-pyq-btn" title="Open document"><i class="fa-solid fa-book-open"></i> View In App</button>
+              <button class="btn btn-sm ghost del-pyq-btn" style="color:var(--error, #e53e3e);" title="Delete offline file"><i class="fa-solid fa-trash"></i></button>
+            </div>
+          `;
+
+          row.querySelector('.read-pyq-btn').addEventListener('click', () => {
+            openPaperModal(f.url, f.title, f.filename);
+          });
+
+          row.querySelector('.del-pyq-btn').addEventListener('click', async () => {
+            if (confirm(`Remove "${f.title}" from offline storage?`)) {
+              await deleteOfflineFile(f.id, f.url);
+              await renderOfflineStorageManager();
+            }
+          });
+
+          pyqsContainer.appendChild(row);
+        });
+      }
+    }
   }
 
   function isMobile() { return window.innerWidth <= 640; }

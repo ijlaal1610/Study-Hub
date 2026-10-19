@@ -2,16 +2,21 @@ name: Android Build
 
 # ─────────────────────────────────────────────
 #  Triggers
-#  • Every push to main  → debug APK (artifact)
-#  • Pull requests       → debug APK (artifact, no upload to release)
-#  • Version tag v*.*.*  → signed release APK + GitHub Release
+#  • Manual execution only (workflow_dispatch)
 # ─────────────────────────────────────────────
 on:
-  push:
-    branches: [ main ]
-    tags:     [ 'v*.*.*' ]
-  pull_request:
-    branches: [ main ]
+  workflow_dispatch:
+    inputs:
+      build_type:
+        description: 'Build type to generate'
+        required: true
+        default: 'release'
+        type: choice
+        options:
+          - release
+          - debug
+          - both
+
 
 jobs:
   build:
