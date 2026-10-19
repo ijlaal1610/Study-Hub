@@ -230,6 +230,7 @@ class MainActivity : AppCompatActivity() {
                 }
                 val usernameEt = android.widget.EditText(this@MainActivity).apply {
                     hint = "Username"
+                    setText(prefs.httpAuthUser ?: "ijlaal")
                     setSingleLine()
                 }
                 val passwordEt = android.widget.EditText(this@MainActivity).apply {
@@ -241,8 +242,8 @@ class MainActivity : AppCompatActivity() {
                 dialogView.addView(passwordEt)
 
                 android.app.AlertDialog.Builder(this@MainActivity)
-                    .setTitle("Restricted Private Access")
-                    .setMessage("Please enter the server credentials once. They will be securely saved in the app.")
+                    .setTitle("Private Access Login")
+                    .setMessage("Please enter your password to connect to Study Hub. Credentials will be securely cached on this device.")
                     .setView(dialogView)
                     .setPositiveButton("Sign In") { _, _ ->
                         val u = usernameEt.text.toString().trim()
@@ -268,6 +269,10 @@ class MainActivity : AppCompatActivity() {
                 val request = DownloadManager.Request(Uri.parse(url)).apply {
                     setMimeType(mimetype)
                     addRequestHeader("User-Agent", userAgent)
+                    val u = prefs.httpAuthUser ?: "ijlaal"
+                    val p = prefs.httpAuthPass ?: "***REDACTED***"
+                    val basicAuth = android.util.Base64.encodeToString("$u:$p".toByteArray(), android.util.Base64.NO_WRAP)
+                    addRequestHeader("Authorization", "Basic $basicAuth")
                     setDescription("Downloading $filename")
                     setTitle(filename)
                     setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
