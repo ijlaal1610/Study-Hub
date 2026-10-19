@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "Study Hub — NIOS Economics",
+  "name": "Study Hub",
   "short_name": "Study Hub",
-  "description": "Offline-first study hub for NIOS Class 12 Economics with textbooks, flashcards, Q&A practice, and PYQ vault.",
+  "description": "Offline-first study platform with textbooks, flashcards, Q&A practice, and past paper vault.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
