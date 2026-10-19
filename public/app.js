@@ -320,7 +320,11 @@
 
   function navigateTo(pageName) {
     document.querySelectorAll('.nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.page === pageName));
-    document.querySelectorAll('.page').forEach((p) => p.classList.toggle('active', p.id === `page-${pageName}`));
+    document.querySelectorAll('.page').forEach((p) => {
+      const isActive = p.id === `page-${pageName}`;
+      p.classList.toggle('active', isActive);
+      if (isActive) p.scrollTop = 0;
+    });
     if (pageName === 'dashboard') renderDashboard();
     if (pageName === 'textbook') loadTextbookPage();
     if (pageName === 'mindmaps') loadMindMapsPage();
@@ -895,20 +899,7 @@
   // 13. Flashcards (Key Terms) — derived from **bold** terms in notes
   // ---------------------------------------------------------------
   function renderFlashcards(rawMarkdown) {
-    // Extract **Term**: definition-ish patterns, falling back to bare bold terms.
-    const termRegex = /\*\*([^*\n]{2,60})\*\*(?:\s*[:\u2014-]\s*([^\n]{0,260}))?/g;
-    const seen = new Set();
-    const cards = [];
-    let match;
-    while ((match = termRegex.exec(rawMarkdown))) {
-      const term = match[1].trim();
-      const def = (match[2] || '').trim();
-      if (seen.has(term.toLowerCase())) continue;
-      seen.add(term.toLowerCase());
-      cards.push({ term, def: def || 'No inline definition found in notes — use this as a recall cue.' });
-    }
-
-    state.flashcards = cards;
+    state.flashcards = extractFlashcards(rawMarkdown);
     state.flashcardIndex = 0;
     renderFlashcardNav();
     renderCurrentFlashcard();
@@ -917,14 +908,15 @@
   function renderCurrentFlashcard() {
     const wrap = document.getElementById('flashcard-wrap');
     if (!state.flashcards.length) {
-      wrap.innerHTML = '<p class="muted small">No key terms detected for this lesson yet. Bold terms (<code>**term**</code>) found in notes will appear here as flashcards.</p>';
+      wrap.innerHTML = '<p class="muted small">No key terms detected for this lesson yet.</p>';
       return;
     }
     const card = state.flashcards[state.flashcardIndex];
     wrap.innerHTML = `
       <div class="flashcard-inner">
-        <div class="flashcard" id="flashcard-face">
-          <span id="flashcard-text">${escapeHtml(card.term)}</span>
+        <div class="flashcard" id="flashcard-face" style="min-height:160px; display:flex; flex-direction:column; justify-content:center; position:relative;">
+          <span class="fc-face-label" id="flashcard-face-label" style="position:absolute; top:8px; left:12px; font-size:0.65rem; font-weight:700; text-transform:uppercase; color:var(--accent);">Term</span>
+          <span id="flashcard-text" style="padding:14px 6px; font-size:1.05rem; line-height:1.4;">${escapeHtml(card.term)}</span>
           <span class="fc-hint">Tap to flip</span>
         </div>
       </div>
@@ -933,6 +925,8 @@
     document.getElementById('flashcard-face').addEventListener('click', function () {
       flipped = !flipped;
       document.getElementById('flashcard-text').textContent = flipped ? card.def : card.term;
+      const label = document.getElementById('flashcard-face-label');
+      if (label) label.textContent = flipped ? 'Definition' : 'Term';
     });
   }
 
@@ -995,7 +989,7 @@
       const item = document.createElement('div');
       item.className = 'qa-item';
       item.innerHTML = `
-        <div class="qa-question">Q${idx + 1}. ${escapeHtml(pair.question)}</div>
+        <div class="qa-question"><strong>Q${idx + 1}.</strong> ${escapeHtml(pair.question).replace(/\n/g, '<br>')}</div>
         <textarea class="recall-draft-input" placeholder="Write your answer from memory before revealing..."></textarea>
         <button class="reveal-btn">Reveal &amp; Compare</button>
         <div class="qa-compare" style="display:none;">
@@ -1005,7 +999,7 @@
           </div>
           <div class="qa-compare-col">
             <h5>Model answer</h5>
-            <div class="qa-model-display">${escapeHtml(pair.answer)}</div>
+            <div class="qa-model-display"></div>
           </div>
         </div>
       `;
@@ -1014,11 +1008,16 @@
       const revealBtn = item.querySelector('.reveal-btn');
       const compareBlock = item.querySelector('.qa-compare');
       const draftDisplay = item.querySelector('.qa-draft-display');
+      const modelDisplay = item.querySelector('.qa-model-display');
 
       revealBtn.addEventListener('click', () => {
         draftDisplay.textContent = textarea.value.trim() || '(left blank)';
         textarea.style.display = 'none';
         revealBtn.style.display = 'none';
+
+        const withMath = parseMathExpressions(pair.answer);
+        const html = window.marked ? window.marked.parse(withMath) : escapeHtml(pair.answer).replace(/\n/g, '<br>');
+        modelDisplay.innerHTML = html;
         compareBlock.style.display = 'grid';
       });
 
@@ -1027,16 +1026,26 @@
   }
 
   function parseQAMarkdown(raw) {
-    // Expected format: "## Q1. <question>" followed by "**Answer:** <answer>"
+    if (!raw) return [];
     const pairs = [];
-    const blocks = raw.split(/\n(?=##\s)/g);
+    // Split on markdown headings denoting questions: ## Q..., ### Q..., #### Q..., etc.
+    const blocks = raw.split(/\n(?=#{2,5}\s*(?:Q\d+|Question\s*\d+|\d+\.))/i);
     blocks.forEach((block) => {
-      const qMatch = block.match(/^##\s*Q?\d*\.?\s*(.+)/);
+      const qMatch = block.match(/^#{2,5}\s*(?:Q\d+\.?|Question\s*\d+\.?|\d+\.)?\s*([^\n]+)([\s\S]*?)(?=\*\*Answer:?|\Z)/i);
       if (!qMatch) return;
-      const aMatch = block.match(/\*\*Answer:?\*\*\s*([\s\S]+)/i);
-      const question = qMatch[1].trim();
-      const answer = aMatch ? aMatch[1].trim().replace(/\n+/g, ' ') : '(No answer text found)';
-      pairs.push({ question, answer });
+
+      const title = qMatch[1].trim();
+      const extra = (qMatch[2] || '').trim();
+      let question = title;
+      if (extra && !extra.startsWith('---')) {
+        question += '\n' + extra;
+      }
+
+      const aMatch = block.match(/\*\*Answer:?\*\*\s*([\s\S]+?)(?=\n---\s*|\n#{2,5}|\Z)/i);
+      if (!aMatch) return;
+
+      let answer = aMatch[1].trim().replace(/\n---\s*$/, '').trim();
+      pairs.push({ question: question.trim(), answer });
     });
     return pairs;
   }
@@ -1166,19 +1175,53 @@
     document.getElementById('practice-flashcard-counter').textContent = `${state.practiceFlashcardIndex + 1} / ${state.practiceFlashcards.length}`;
   }
 
-  // Shared bold-term extraction, used by both the reader sidebar and the practice page.
+  // Shared term extraction, used by both the reader sidebar and the practice page.
   function extractFlashcards(rawMarkdown) {
-    const termRegex = /\*\*([^*\n]{2,60})\*\*(?:\s*[:\u2014-]\s*([^\n]{0,260}))?/g;
-    const seen = new Set();
+    if (!rawMarkdown) return [];
     const cards = [];
-    let match;
-    while ((match = termRegex.exec(rawMarkdown))) {
-      const term = match[1].trim();
-      const def = (match[2] || '').trim();
-      if (seen.has(term.toLowerCase())) continue;
-      seen.add(term.toLowerCase());
-      cards.push({ term, def: def || 'No inline definition found in notes — use this as a recall cue.' });
+    const seen = new Set();
+
+    // Strategy 1: Dedicated Definitions / Glossary / Key Terms section
+    const defSectionMatch = rawMarkdown.match(/##\s*(?:\d+\.?\s*)?(?:Definitions|Key Terms|Glossary)[\s\S]*?(?=\n##|\Z)/i);
+    if (defSectionMatch) {
+      const sectionText = defSectionMatch[0];
+      const bulletRegex = /^\s*[*+-]\s*\*\*([^*\n:]+?):?\*\*\s*[:\u2014-]?\s*([^\n]+)/gm;
+      let m;
+      while ((m = bulletRegex.exec(sectionText))) {
+        const term = m[1].trim();
+        const def = m[2].trim().replace(/\s+/g, ' ');
+        const lower = term.toLowerCase();
+        if (!seen.has(lower) && def.length > 5) {
+          seen.add(lower);
+          cards.push({ term, def });
+        }
+      }
     }
+
+    // Strategy 2 fallback: if no definition section found, look for bullet-point definitions
+    if (cards.length === 0) {
+      const blacklist = new Set([
+        'concept', 'status & comparisons', 'real-life example', 'demographic profile',
+        'the demographic disbalance', 'socio-economic burden', 'structural mismatch',
+        'low productivity causes', 'magnitude', 'the poverty line criterion',
+        'wealth inequality', 'unemployment', 'shift from independence era',
+        'current progress', 'the five-year plans', 'food supply', 'employment',
+        'foreign exchange earnings', 'raw material provider', 'answer', 'explanation',
+        'question', 'note', 'module', 'part', 'summary', 'step 1', 'step 2', 'step 3'
+      ]);
+      const generalBulletRegex = /^\s*[*+-]\s*\*\*([^*\n:]{2,50}?):?\*\*\s*[:\u2014-]?\s*([^\n]{20,350})/gm;
+      let m;
+      while ((m = generalBulletRegex.exec(rawMarkdown))) {
+        const term = m[1].trim();
+        const def = m[2].trim().replace(/\s+/g, ' ');
+        const lower = term.toLowerCase();
+        if (!seen.has(lower) && !blacklist.has(lower) && !lower.startsWith('part ') && !lower.startsWith('q')) {
+          seen.add(lower);
+          cards.push({ term, def });
+        }
+      }
+    }
+
     return cards;
   }
 

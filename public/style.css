@@ -210,8 +210,10 @@ input, select, textarea {
   padding: 24px;
   flex: 1;
   min-height: 0;
-  overflow: hidden;
+  overflow-y: auto;
+  overflow-x: hidden;
   position: relative;
+  -webkit-overflow-scrolling: touch;
 }
 
 .page.active {
@@ -219,6 +221,16 @@ input, select, textarea {
   flex-direction: column;
   min-height: 0;
   width: 100%;
+}
+
+/* Dedicated full-bleed pages with their own column scrolling or customized padding */
+#page-reader, #page-manage {
+  overflow: hidden;
+  padding: 0;
+}
+
+#page-textbook, #page-pyqs, #page-mindmaps, #page-practice {
+  padding: 0;
 }
 
 .section-title {
@@ -735,6 +747,11 @@ mark.user-highlight.pink { background: var(--highlight-pink); }
   letter-spacing: 0.04em;
   color: var(--ink-muted);
 }
+.qa-model-display p, .qa-draft-display p { margin: 0 0 6px; }
+.qa-model-display p:last-child, .qa-draft-display p:last-child { margin-bottom: 0; }
+.qa-model-display ul, .qa-model-display ol { margin: 4px 0 6px; padding-left: 18px; }
+.qa-draft-display { white-space: pre-wrap; color: var(--ink); }
+
 
 /* =================== SELECTION TOOLTIP =================== */
 
@@ -2213,7 +2230,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
   border-radius: var(--radius-md);
   padding: 16px;
   position: sticky;
-  top: 80px;
+  top: 16px;
   max-height: calc(100vh - 120px);
   overflow-y: auto;
   align-self: start;
