@@ -27,6 +27,7 @@
   </div>
   <nav class="topnav">
     <button class="nav-btn active" data-page="dashboard"><i class="fa-solid fa-house"></i> Dashboard</button>
+    <button class="nav-btn" data-page="textbook"><i class="fa-solid fa-book-bookmark"></i> Textbook</button>
     <button class="nav-btn" data-page="reader"><i class="fa-solid fa-book-open"></i> Notes</button>
     <button class="nav-btn" data-page="mindmaps"><i class="fa-solid fa-diagram-project"></i> Mind Maps</button>
     <button class="nav-btn" data-page="pyqs"><i class="fa-solid fa-file-signature"></i> PYQ Vault</button>
@@ -152,6 +153,7 @@
             <span id="download-status" class="muted small">Not downloaded for offline use</span>
           </div>
           <div class="reader-middle-actions">
+            <button id="reader-open-textbook-btn" class="ghost" title="Read official textbook chapter"><i class="fa-solid fa-book-bookmark"></i> Textbook</button>
             <button id="download-lesson-btn" class="ghost"><i class="fa-solid fa-download"></i> Download</button>
             <button id="mark-complete-btn" class="ghost"><i class="fa-regular fa-circle-check"></i> Mark complete</button>
           </div>
@@ -193,6 +195,55 @@
       <button class="rmn-btn" data-show="middle"><i class="fa-solid fa-book-open"></i><span>Notes</span></button>
       <button class="rmn-btn" data-show="right"><i class="fa-solid fa-brain"></i><span>Recall</span></button>
     </nav>
+  </section>
+
+  <!-- ============ PAGE: OFFICIAL TEXTBOOK ============ -->
+  <section class="page" id="page-textbook">
+    <div class="materials-header textbook-header">
+      <div class="materials-title">
+        <h2><i class="fa-solid fa-book-bookmark"></i> Official NIOS Textbooks</h2>
+        <p class="muted">Verbatim official textbooks formatted for distraction-free reading, with full Book 1 &amp; Book 2 PDF access.</p>
+      </div>
+      <div class="materials-controls">
+        <select id="textbook-subject-select" class="select-styled"></select>
+        <select id="textbook-lesson-select" class="select-styled" style="max-width:320px;"></select>
+        <div class="textbook-mode-pills">
+          <button class="tb-mode-btn active" data-mode="formatted" id="btn-tb-mode-formatted"><i class="fa-solid fa-align-left"></i> Clean Reader</button>
+          <button class="tb-mode-btn" data-mode="pdf" id="btn-tb-mode-pdf"><i class="fa-solid fa-file-pdf"></i> Original PDF</button>
+        </div>
+        <button id="btn-textbook-notes" class="ghost" title="Open Study Notes for this chapter"><i class="fa-solid fa-book-open"></i> Study Notes</button>
+      </div>
+    </div>
+
+    <!-- Mode 1: Formatted Textbook Reader Layout (2-column: outline + content) -->
+    <div class="textbook-reader-layout" id="textbook-formatted-wrap">
+      <aside class="textbook-sidebar">
+        <div class="textbook-sidebar-header">
+          <span><i class="fa-solid fa-list-ul"></i> Chapter Outline</span>
+          <span class="badge-book" id="textbook-book-badge">Book 1</span>
+        </div>
+        <ul id="textbook-toc-list" class="textbook-toc-list">
+          <li class="muted small">Loading outline…</li>
+        </ul>
+      </aside>
+      <main class="textbook-main">
+        <div class="textbook-article-card" id="textbook-article">
+          <p class="muted">Loading official textbook content…</p>
+        </div>
+      </main>
+    </div>
+
+    <!-- Mode 2: Original Official PDF Viewer -->
+    <div class="pdf-viewer-wrap" id="textbook-pdf-wrap" style="display:none; flex-direction:column; height:calc(100vh - 170px);">
+      <div class="textbook-pdf-toolbar" style="padding:10px 16px; background:var(--bg-elevated); border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center;">
+        <span id="textbook-pdf-title" style="font-weight:600; font-size:0.9rem;">Official Textbook PDF</span>
+        <div style="display:flex; gap:8px;">
+          <a id="btn-textbook-pdf-newtab" class="ghost" href="#" target="_blank"><i class="fa-solid fa-arrow-up-right-from-square"></i> Open in Tab</a>
+          <a id="btn-textbook-pdf-download" class="ghost" href="#" target="_blank" download><i class="fa-solid fa-download"></i> Download Book</a>
+        </div>
+      </div>
+      <iframe id="textbook-pdf-iframe" class="pdf-frame" src="" title="Official Textbook PDF Viewer" style="width:100%; height:100%; border:none;"></iframe>
+    </div>
   </section>
 
   <!-- ============ PAGE 3: MIND MAPS ============ -->

@@ -2160,3 +2160,205 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
   flex: 1;
   background: #1e1e1e;
 }
+
+/* ==========================================================================
+   OFFICIAL TEXTBOOK READER STYLES
+   ========================================================================== */
+.textbook-mode-pills {
+  display: inline-flex;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 3px;
+  gap: 4px;
+}
+
+.tb-mode-btn {
+  background: transparent;
+  border: none;
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.15s ease;
+}
+
+.tb-mode-btn:hover {
+  color: var(--ink);
+}
+
+.tb-mode-btn.active {
+  background: var(--accent);
+  color: #fff;
+}
+
+.textbook-reader-layout {
+  display: grid;
+  grid-template-columns: 280px 1fr;
+  gap: 24px;
+  min-height: calc(100vh - 170px);
+  padding: 20px 24px 60px 24px;
+  max-width: 1400px;
+  margin: 0 auto;
+}
+
+.textbook-sidebar {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  position: sticky;
+  top: 80px;
+  max-height: calc(100vh - 120px);
+  overflow-y: auto;
+  align-self: start;
+}
+
+.textbook-sidebar-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+  font-weight: 700;
+  font-size: 0.85rem;
+  color: var(--ink);
+}
+
+.badge-book {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 12px;
+  background: var(--accent-light, #e0f2fe);
+  color: var(--accent);
+}
+
+.textbook-toc-list {
+  list-style: none;
+  padding: 8px 0 0 0;
+  margin: 0;
+}
+
+.textbook-toc-list li {
+  margin-bottom: 4px;
+}
+
+.tb-toc-link {
+  display: block;
+  padding: 5px 8px;
+  border-radius: var(--radius-sm);
+  color: var(--ink-muted);
+  text-decoration: none;
+  font-size: 0.8rem;
+  line-height: 1.35;
+  transition: all 0.12s ease;
+}
+
+.tb-toc-h2 .tb-toc-link {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.tb-toc-h3 .tb-toc-link {
+  padding-left: 18px;
+  font-size: 0.76rem;
+}
+
+.tb-toc-h4 .tb-toc-link {
+  padding-left: 28px;
+  font-size: 0.72rem;
+  color: var(--ink-faint);
+}
+
+.tb-toc-link:hover, .tb-toc-link.active {
+  background: var(--bg-hover, rgba(0,0,0,0.04));
+  color: var(--accent);
+}
+
+.textbook-main {
+  min-width: 0;
+}
+
+.textbook-article-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 40px 48px;
+  line-height: 1.75;
+  font-size: 1.05rem;
+  color: var(--ink);
+  box-shadow: 0 2px 12px rgba(0,0,0,0.03);
+}
+
+.textbook-article-card h1 {
+  font-size: 1.85rem;
+  margin-top: 0;
+  margin-bottom: 12px;
+  color: var(--ink);
+  line-height: 1.3;
+}
+
+.textbook-article-card h2 {
+  font-size: 1.35rem;
+  margin-top: 36px;
+  margin-bottom: 14px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+  color: var(--accent);
+}
+
+.textbook-article-card h3 {
+  font-size: 1.15rem;
+  margin-top: 24px;
+  margin-bottom: 10px;
+  color: var(--ink);
+}
+
+.textbook-article-card h4 {
+  font-size: 1rem;
+  margin-top: 18px;
+  margin-bottom: 8px;
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.textbook-article-card p {
+  margin-bottom: 16px;
+}
+
+.textbook-article-card blockquote {
+  margin: 20px 0;
+  padding: 14px 20px;
+  background: var(--bg-elevated);
+  border-left: 4px solid var(--accent);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  color: var(--ink);
+  font-size: 0.95rem;
+}
+
+.textbook-article-card hr {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 30px 0;
+}
+
+@media (max-width: 900px) {
+  .textbook-reader-layout {
+    grid-template-columns: 1fr;
+    padding: 12px;
+  }
+  .textbook-sidebar {
+    position: static;
+    max-height: 240px;
+  }
+  .textbook-article-card {
+    padding: 20px 16px;
+    font-size: 0.95rem;
+  }
+}
