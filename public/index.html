@@ -23,30 +23,32 @@
 
 <!-- ============ TOP NAV ============ -->
 <header class="topbar">
-  <div class="brand">
-    <i class="fa-solid fa-graduation-cap"></i>
-    <span>Study Hub</span>
-  </div>
-  <nav class="topnav">
-    <button class="nav-btn active" data-page="dashboard"><i class="fa-solid fa-house"></i> Dashboard</button>
-    <button class="nav-btn" data-page="textbook"><i class="fa-solid fa-book-bookmark"></i> Textbook</button>
-    <button class="nav-btn" data-page="reader"><i class="fa-solid fa-book-open"></i> Notes</button>
-    <button class="nav-btn" data-page="mindmaps"><i class="fa-solid fa-diagram-project"></i> Mind Maps</button>
-    <button class="nav-btn" data-page="pyqs"><i class="fa-solid fa-file-signature"></i> PYQ Vault</button>
-    <button class="nav-btn" data-page="practice"><i class="fa-solid fa-brain"></i> Practice</button>
-    <button class="nav-btn" data-page="search"><i class="fa-solid fa-magnifying-glass"></i> Search</button>
-    <button class="nav-btn" data-page="manage"><i class="fa-solid fa-sliders"></i> Manage</button>
-    <button class="nav-btn" data-page="guide"><i class="fa-solid fa-circle-question"></i> Guide</button>
-  </nav>
-  <div class="topbar-actions" style="display:flex; align-items:center; gap:10px;">
-    <button id="btn-install-pwa" class="apk-nav-badge" title="Install App to Home Screen" style="display:none; cursor:pointer; border:none; background:var(--accent); color:#fff;"><i class="fa-solid fa-mobile-screen-button"></i> <span>Install App</span></button>
-    <a href="/download/apk" class="apk-nav-badge" title="Download Android App APK" download><i class="fa-brands fa-android"></i> <span>Get App</span></a>
-    <div class="theme-switch">
-      <button class="theme-btn" data-theme-choice="light" title="Light theme"><i class="fa-solid fa-sun"></i></button>
-      <button class="theme-btn" data-theme-choice="sepia" title="Sepia theme"><i class="fa-solid fa-droplet"></i></button>
-      <button class="theme-btn" data-theme-choice="dark" title="Dark theme"><i class="fa-solid fa-moon"></i></button>
+  <div class="topbar-row">
+    <div class="brand">
+      <i class="fa-solid fa-graduation-cap"></i>
+      <span>Study Hub</span>
+    </div>
+    <div class="topbar-actions">
+      <button id="btn-install-pwa" class="apk-nav-badge" title="Install App to Home Screen" style="display:none; cursor:pointer; border:none; background:var(--accent); color:#fff;"><i class="fa-solid fa-mobile-screen-button"></i> <span>Install</span></button>
+      <a href="/download/apk" class="apk-nav-badge" id="btn-get-app" title="Download Android App APK" download><i class="fa-brands fa-android"></i> <span>App</span></a>
+      <div class="theme-switch">
+        <button class="theme-btn" data-theme-choice="light" title="Light theme"><i class="fa-solid fa-sun"></i></button>
+        <button class="theme-btn" data-theme-choice="sepia" title="Sepia theme"><i class="fa-solid fa-droplet"></i></button>
+        <button class="theme-btn" data-theme-choice="dark" title="Dark theme"><i class="fa-solid fa-moon"></i></button>
+      </div>
     </div>
   </div>
+  <nav class="topnav" id="main-topnav">
+    <button class="nav-btn active" data-page="dashboard"><i class="fa-solid fa-house"></i> <span>Dashboard</span></button>
+    <button class="nav-btn" data-page="textbook"><i class="fa-solid fa-book-bookmark"></i> <span>Textbook</span></button>
+    <button class="nav-btn" data-page="reader"><i class="fa-solid fa-book-open"></i> <span>Notes</span></button>
+    <button class="nav-btn" data-page="mindmaps"><i class="fa-solid fa-diagram-project"></i> <span>Mind Maps</span></button>
+    <button class="nav-btn" data-page="pyqs"><i class="fa-solid fa-file-signature"></i> <span>PYQ Vault</span></button>
+    <button class="nav-btn" data-page="practice"><i class="fa-solid fa-brain"></i> <span>Practice</span></button>
+    <button class="nav-btn" data-page="search"><i class="fa-solid fa-magnifying-glass"></i> <span>Search</span></button>
+    <button class="nav-btn" data-page="manage"><i class="fa-solid fa-sliders"></i> <span>Manage</span></button>
+    <button class="nav-btn" data-page="guide"><i class="fa-solid fa-circle-question"></i> <span>Guide</span></button>
+  </nav>
 </header>
 
 <main id="app">

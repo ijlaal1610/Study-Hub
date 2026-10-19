@@ -564,7 +564,15 @@
   }
 
   function navigateTo(pageName) {
-    document.querySelectorAll('.nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.page === pageName));
+    document.querySelectorAll('.nav-btn').forEach((b) => {
+      const isTarget = b.dataset.page === pageName;
+      b.classList.toggle('active', isTarget);
+      if (isTarget) {
+        try {
+          b.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+        } catch (_) {}
+      }
+    });
     document.querySelectorAll('.page').forEach((p) => {
       const isActive = p.id === `page-${pageName}`;
       p.classList.toggle('active', isActive);

@@ -113,13 +113,15 @@ class MainActivity : AppCompatActivity() {
         s.allowFileAccess = true
         s.allowContentAccess = true
         s.useWideViewPort = true
-        s.loadWithOverviewMode = true
+        s.loadWithOverviewMode = false
+        s.textZoom = 100
         s.cacheMode = WebSettings.LOAD_DEFAULT
         s.mediaPlaybackRequiresUserGesture = false
-        s.setSupportZoom(true)
-        s.builtInZoomControls = true
+        s.setSupportZoom(false)
+        s.builtInZoomControls = false
         s.displayZoomControls = false
 
+        webView.overScrollMode = View.OVER_SCROLL_NEVER
         webView.scrollBarStyle = View.SCROLLBARS_INSIDE_OVERLAY
 
         // 1. WebChromeClient — Loading bar and file chooser
