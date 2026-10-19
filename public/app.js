@@ -14,19 +14,58 @@
   // ---------------------------------------------------------------
   const API_BASE = window.location.protocol === 'file:' ? 'http://localhost:7000' : '';
 
+  function getAdminApiKey() {
+    return localStorage.getItem('study_hub_admin_key') || '***REDACTED***';
+  }
+
+  function getAdminHeaders() {
+    return {
+      'Content-Type': 'application/json',
+      'x-api-key': getAdminApiKey()
+    };
+  }
+
   async function apiGet(path) {
-    const res = await fetch(API_BASE + path);
+    const headers = {};
+    if (path.startsWith('/api/admin')) {
+      headers['x-api-key'] = getAdminApiKey();
+    }
+    let res = await fetch(API_BASE + path, { headers });
+    if (res.status === 401 && path.startsWith('/api/admin')) {
+      const entered = prompt('Admin authorization required. Please enter your Admin API key (default: ***REDACTED***):', getAdminApiKey());
+      if (entered) {
+        localStorage.setItem('study_hub_admin_key', entered.trim());
+        headers['x-api-key'] = entered.trim();
+        res = await fetch(API_BASE + path, { headers });
+      }
+    }
     if (!res.ok) throw new Error(`GET ${path} failed: ${res.status}`);
     const ct = res.headers.get('content-type') || '';
     return ct.includes('application/json') ? res.json() : res.text();
   }
 
   async function apiPost(path, body) {
-    const res = await fetch(API_BASE + path, {
+    const headers = { 'Content-Type': 'application/json' };
+    if (path.startsWith('/api/admin') || path.startsWith('/api/ai/config') || path.startsWith('/api/ai/generate-chapter')) {
+      headers['x-api-key'] = getAdminApiKey();
+    }
+    let res = await fetch(API_BASE + path, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify(body)
     });
+    if (res.status === 401 && (path.startsWith('/api/admin') || path.startsWith('/api/ai/config') || path.startsWith('/api/ai/generate-chapter'))) {
+      const entered = prompt('Admin authorization required. Please enter your Admin API key (default: ***REDACTED***):', getAdminApiKey());
+      if (entered) {
+        localStorage.setItem('study_hub_admin_key', entered.trim());
+        headers['x-api-key'] = entered.trim();
+        res = await fetch(API_BASE + path, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(body)
+        });
+      }
+    }
     if (!res.ok) {
       const errBody = await res.json().catch(() => ({}));
       throw new Error(errBody.error || `POST ${path} failed: ${res.status}`);
@@ -2680,12 +2719,28 @@
   }
 
   async function loadManagePage() {
+    initManageAdminKeyBtn();
     try {
       manage.subjects = await apiGet('/api/admin/subjects');
     } catch (_) { manage.subjects = state.subjects; }
     renderManageSubjectsList();
     setManageMobileDepth(0);
     renderOfflineStorageManager();
+  }
+
+  function initManageAdminKeyBtn() {
+    const btn = document.getElementById('btn-manage-admin-key');
+    if (!btn || btn.dataset.bound) return;
+    btn.dataset.bound = 'true';
+    btn.addEventListener('click', () => {
+      const current = getAdminApiKey();
+      const entered = prompt('Enter Admin API Key (default: ***REDACTED***):', current);
+      if (entered !== null) {
+        localStorage.setItem('study_hub_admin_key', entered.trim());
+        alert('Admin API key saved.');
+        loadManagePage();
+      }
+    });
   }
 
   async function renderOfflineStorageManager() {
@@ -3298,7 +3353,16 @@
       formData.append('pdf', file);
 
       try {
-        const res = await fetch(API_BASE + '/api/admin/upload-pdf', { method: 'POST', body: formData });
+        const headers = { 'x-api-key': getAdminApiKey() };
+        let res = await fetch(API_BASE + '/api/admin/upload-pdf', { method: 'POST', headers, body: formData });
+        if (res.status === 401) {
+          const entered = prompt('Admin authorization required. Please enter your Admin API key (default: ***REDACTED***):', getAdminApiKey());
+          if (entered) {
+            localStorage.setItem('study_hub_admin_key', entered.trim());
+            headers['x-api-key'] = entered.trim();
+            res = await fetch(API_BASE + '/api/admin/upload-pdf', { method: 'POST', headers, body: formData });
+          }
+        }
         if (!res.ok) { const e = await res.json(); throw new Error(e.error || res.status); }
         const data = await res.json();
         extracted.value = data.text;
@@ -3336,27 +3400,71 @@
   // ---- HTTP helpers ----
 
   async function apiPut(path, body) {
-    const res = await fetch(API_BASE + path, {
+    const headers = { 'Content-Type': 'application/json' };
+    if (path.startsWith('/api/admin')) {
+      headers['x-api-key'] = getAdminApiKey();
+    }
+    let res = await fetch(API_BASE + path, {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify(body)
     });
+    if (res.status === 401 && path.startsWith('/api/admin')) {
+      const entered = prompt('Admin authorization required. Please enter your Admin API key (default: ***REDACTED***):', getAdminApiKey());
+      if (entered) {
+        localStorage.setItem('study_hub_admin_key', entered.trim());
+        headers['x-api-key'] = entered.trim();
+        res = await fetch(API_BASE + path, {
+          method: 'PUT',
+          headers,
+          body: JSON.stringify(body)
+        });
+      }
+    }
     if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e.error || res.status); }
     return res.json();
   }
 
   async function apiPatch(path, body) {
-    const res = await fetch(API_BASE + path, {
+    const headers = { 'Content-Type': 'application/json' };
+    if (path.startsWith('/api/admin')) {
+      headers['x-api-key'] = getAdminApiKey();
+    }
+    let res = await fetch(API_BASE + path, {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify(body)
     });
+    if (res.status === 401 && path.startsWith('/api/admin')) {
+      const entered = prompt('Admin authorization required. Please enter your Admin API key (default: ***REDACTED***):', getAdminApiKey());
+      if (entered) {
+        localStorage.setItem('study_hub_admin_key', entered.trim());
+        headers['x-api-key'] = entered.trim();
+        res = await fetch(API_BASE + path, {
+          method: 'PATCH',
+          headers,
+          body: JSON.stringify(body)
+        });
+      }
+    }
     if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e.error || res.status); }
     return res.json();
   }
 
   async function apiDelete(path) {
-    const res = await fetch(API_BASE + path, { method: 'DELETE' });
+    const headers = {};
+    if (path.startsWith('/api/admin')) {
+      headers['x-api-key'] = getAdminApiKey();
+    }
+    let res = await fetch(API_BASE + path, { method: 'DELETE', headers });
+    if (res.status === 401 && path.startsWith('/api/admin')) {
+      const entered = prompt('Admin authorization required. Please enter your Admin API key (default: ***REDACTED***):', getAdminApiKey());
+      if (entered) {
+        localStorage.setItem('study_hub_admin_key', entered.trim());
+        headers['x-api-key'] = entered.trim();
+        res = await fetch(API_BASE + path, { method: 'DELETE', headers });
+      }
+    }
     if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e.error || res.status); }
     return res.json();
   }
@@ -3380,13 +3488,6 @@
   // ---------------------------------------------------------------
   // 19. AI Engine & Configuration Panel
   // ---------------------------------------------------------------
-  function getAdminHeaders() {
-    const key = localStorage.getItem('study_hub_admin_key') || '***REDACTED***';
-    return {
-      'Content-Type': 'application/json',
-      'x-api-key': key
-    };
-  }
 
   let aiConfigData = null;
   async function loadAiConfigPanel() {

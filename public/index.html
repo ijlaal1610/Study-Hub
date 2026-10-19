@@ -413,8 +413,11 @@
         <button class="manage-tab-btn" id="btn-manage-tab-offline" data-subtab="offline"><i class="fa-solid fa-hard-drive"></i> Offline Storage &amp; Downloads</button>
         <button class="manage-tab-btn" id="btn-manage-tab-ai" data-subtab="ai"><i class="fa-solid fa-brain"></i> AI Models &amp; Engine</button>
       </div>
-      <div id="manage-offline-quick-stat" class="muted small" style="font-weight:500;">
-        <i class="fa-solid fa-circle-check" style="color:var(--accent);"></i> In-App Storage
+      <div style="display:flex; align-items:center; gap:12px;">
+        <button class="ghost small-btn" id="btn-manage-admin-key" title="Change Admin Key" style="display:inline-flex; align-items:center; gap:6px; font-size:0.8rem; padding:4px 10px; border-radius:6px; border:1px solid var(--border); cursor:pointer;"><i class="fa-solid fa-key" style="color:var(--accent);"></i> <span id="admin-key-badge">Admin Key</span></button>
+        <div id="manage-offline-quick-stat" class="muted small" style="font-weight:500;">
+          <i class="fa-solid fa-circle-check" style="color:var(--accent);"></i> In-App Storage
+        </div>
       </div>
     </div>
 
