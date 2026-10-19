@@ -6,8 +6,8 @@ class Prefs(context: Context) {
 
     private val prefs = context.getSharedPreferences("nios_prefs", Context.MODE_PRIVATE)
 
-    var serverUrl: String?
-        get() = prefs.getString(KEY_SERVER_URL, null)
+    var serverUrl: String
+        get() = prefs.getString(KEY_SERVER_URL, "https://study.lumeza.in") ?: "https://study.lumeza.in"
         set(v) = prefs.edit().putString(KEY_SERVER_URL, v).apply()
 
     var lastStudyDate: String?
