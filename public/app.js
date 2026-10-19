@@ -626,6 +626,162 @@
       renderDashboard();
       saveProgress();
     });
+
+    bindAutoTimerControls();
+  }
+
+  let autoTimerInterval = null;
+  let autoTimerTotalSeconds = 25 * 60;
+  let autoTimerRemainingSeconds = 25 * 60;
+  let autoTimerState = 'idle'; // 'idle' | 'running' | 'paused'
+
+  function playStudyChime() {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(587.33, ctx.currentTime); // D5
+      osc.frequency.setValueAtTime(880, ctx.currentTime + 0.18); // A5
+      gain.gain.setValueAtTime(0.35, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.9);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.9);
+    } catch (_) {}
+  }
+
+  function notifyTimerComplete(mins) {
+    playStudyChime();
+    if (navigator.vibrate) {
+      try { navigator.vibrate([200, 100, 200, 100, 300]); } catch (_) {}
+    }
+    if (window.Notification && Notification.permission === 'granted') {
+      try {
+        new Notification('🎯 Study Session Completed!', {
+          body: `Great job! You finished your ${mins} min focus session. +${mins}m added to your daily study goal.`,
+          icon: '/icons/icon-192.png'
+        });
+      } catch (_) {}
+    }
+    showToast(`🎉 Focus session completed! +${mins} min added to daily goal.`);
+  }
+
+  function formatTimerDigits(sec) {
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  }
+
+  function updateTimerDisplay() {
+    const el = document.getElementById('auto-timer-digits');
+    if (el) el.textContent = formatTimerDigits(autoTimerRemainingSeconds);
+    const startBtn = document.getElementById('btn-auto-timer-start');
+    if (startBtn) {
+      if (autoTimerState === 'running') {
+        startBtn.innerHTML = '<i class="fa-solid fa-pause"></i> Pause';
+        startBtn.style.background = 'var(--ink-muted)';
+      } else if (autoTimerState === 'paused') {
+        startBtn.innerHTML = '<i class="fa-solid fa-play"></i> Resume';
+        startBtn.style.background = 'var(--accent)';
+      } else {
+        startBtn.innerHTML = '<i class="fa-solid fa-play"></i> Start';
+        startBtn.style.background = 'var(--accent)';
+      }
+    }
+  }
+
+  function bindAutoTimerControls() {
+    const btnModeManual = document.getElementById('btn-timer-mode-manual');
+    const btnModeAuto = document.getElementById('btn-timer-mode-auto');
+    const panelManual = document.getElementById('goal-controls-manual');
+    const panelAuto = document.getElementById('goal-controls-auto');
+
+    if (btnModeManual && btnModeAuto && panelManual && panelAuto && !btnModeManual.dataset.bound) {
+      btnModeManual.dataset.bound = 'true';
+      btnModeManual.addEventListener('click', () => {
+        btnModeManual.classList.add('active');
+        btnModeAuto.classList.remove('active');
+        panelManual.style.display = 'flex';
+        panelAuto.style.display = 'none';
+      });
+      btnModeAuto.addEventListener('click', () => {
+        btnModeAuto.classList.add('active');
+        btnModeManual.classList.remove('active');
+        panelManual.style.display = 'none';
+        panelAuto.style.display = 'flex';
+      });
+    }
+
+    const presetSelect = document.getElementById('auto-timer-preset');
+    const startTimerBtn = document.getElementById('btn-auto-timer-start');
+    const resetTimerBtn = document.getElementById('btn-auto-timer-reset');
+
+    if (presetSelect && !presetSelect.dataset.bound) {
+      presetSelect.dataset.bound = 'true';
+      presetSelect.addEventListener('change', () => {
+        if (autoTimerState === 'running') {
+          if (!confirm('A timer is currently running. Switch duration and reset?')) {
+            presetSelect.value = String(Math.round(autoTimerTotalSeconds / 60));
+            return;
+          }
+          clearInterval(autoTimerInterval);
+        }
+        autoTimerState = 'idle';
+        const mins = parseInt(presetSelect.value, 10) || 25;
+        autoTimerTotalSeconds = mins * 60;
+        autoTimerRemainingSeconds = autoTimerTotalSeconds;
+        updateTimerDisplay();
+      });
+    }
+
+    if (startTimerBtn && !startTimerBtn.dataset.bound) {
+      startTimerBtn.dataset.bound = 'true';
+      startTimerBtn.addEventListener('click', () => {
+        if (window.Notification && Notification.permission === 'default') {
+          Notification.requestPermission().catch(() => {});
+        }
+
+        if (autoTimerState === 'running') {
+          clearInterval(autoTimerInterval);
+          autoTimerState = 'paused';
+          updateTimerDisplay();
+          return;
+        }
+
+        autoTimerState = 'running';
+        updateTimerDisplay();
+
+        clearInterval(autoTimerInterval);
+        autoTimerInterval = setInterval(() => {
+          if (autoTimerRemainingSeconds > 0) {
+            autoTimerRemainingSeconds--;
+            updateTimerDisplay();
+          } else {
+            clearInterval(autoTimerInterval);
+            autoTimerState = 'idle';
+            const completedMins = Math.round(autoTimerTotalSeconds / 60);
+            addStudyMinutes(completedMins);
+            notifyTimerComplete(completedMins);
+            autoTimerRemainingSeconds = autoTimerTotalSeconds;
+            updateTimerDisplay();
+          }
+        }, 1000);
+      });
+    }
+
+    if (resetTimerBtn && !resetTimerBtn.dataset.bound) {
+      resetTimerBtn.dataset.bound = 'true';
+      resetTimerBtn.addEventListener('click', () => {
+        clearInterval(autoTimerInterval);
+        autoTimerState = 'idle';
+        autoTimerRemainingSeconds = autoTimerTotalSeconds;
+        updateTimerDisplay();
+      });
+    }
   }
 
   function addStudyMinutes(mins) {
@@ -976,21 +1132,27 @@
   // 12. Selection tooltip + DOM-safe recursive highlighting
   // ---------------------------------------------------------------
   let pendingSelectionText = '';
+  let pendingSelectionInTextbook = false;
 
   function bindSelectionTooltip() {
-    const viewer = document.getElementById('notes-viewer');
+    const notesViewer = document.getElementById('notes-viewer');
     const tooltip = document.getElementById('selection-tooltip');
 
     document.addEventListener('mouseup', (e) => {
       const sel = window.getSelection();
       const text = sel ? sel.toString().trim() : '';
+      const textbookViewer = document.getElementById('textbook-article');
 
-      if (!text || !viewer.contains(sel.anchorNode)) {
+      const inNotes = notesViewer && notesViewer.contains(sel.anchorNode);
+      const inTextbook = textbookViewer && textbookViewer.contains(sel.anchorNode);
+
+      if (!text || (!inNotes && !inTextbook)) {
         tooltip.style.display = 'none';
         return;
       }
 
       pendingSelectionText = text;
+      pendingSelectionInTextbook = inTextbook;
       const range = sel.getRangeAt(0);
       const rect = range.getBoundingClientRect();
       const containerRect = document.body.getBoundingClientRect();
@@ -1010,9 +1172,17 @@
       btn.addEventListener('click', () => {
         const color = btn.dataset.color;
         if (color === 'clear') {
-          removeHighlightForSelection();
+          if (pendingSelectionInTextbook) {
+            removeTextbookHighlightForSelection();
+          } else {
+            removeHighlightForSelection();
+          }
         } else if (pendingSelectionText) {
-          addHighlight(pendingSelectionText, color);
+          if (pendingSelectionInTextbook) {
+            addTextbookHighlight(pendingSelectionText, color);
+          } else {
+            addHighlight(pendingSelectionText, color);
+          }
         }
         tooltip.style.display = 'none';
         window.getSelection().removeAllRanges();
@@ -1044,9 +1214,17 @@
       popover.style.left = `${Math.min(window.innerWidth - 330, Math.max(12, tooltipLeft - 100))}px`;
 
       try {
-        const activeSubj = state.subjects[state.selectedSubjectIndex];
-        const activeLesson = activeSubj?.lessons[state.selectedLessonIndex];
-        const context = activeLesson ? `${activeSubj?.name} - ${activeLesson.name}` : '';
+        let context = '';
+        if (pendingSelectionInTextbook) {
+          const subj = state.subjects.find(s => s.key === textbookActiveSubject) || state.subjects[0];
+          const les = subj?.lessons.find(l => l.number === textbookActiveLesson) || subj?.lessons[0];
+          context = `Textbook Chapter: ${subj?.name || 'Class 12'} - Lesson ${les?.number || 1}: ${les?.name || ''}`;
+        } else {
+          const activeSubj = state.subjects[state.selectedSubjectIndex];
+          const activeLesson = activeSubj?.lessons[state.selectedLessonIndex];
+          context = activeLesson ? `${activeSubj?.name} - ${activeLesson.name}` : '';
+        }
+
         const res = await fetch(API_BASE + '/api/ai/simplify', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -1126,15 +1304,59 @@
     list.forEach((a) => applyHighlightToDom(a.text, a.color));
   }
 
+  // ---------------- Textbook Highlighting Helpers ----------------
+  function addTextbookHighlight(text, color) {
+    if (!textbookActiveSubject || !textbookActiveLesson) return;
+    const subjKey = textbookActiveSubject;
+    const lessonNum = String(textbookActiveLesson);
+
+    if (!state.progress.textbookAnnotations) state.progress.textbookAnnotations = {};
+    if (!state.progress.textbookAnnotations[subjKey]) state.progress.textbookAnnotations[subjKey] = {};
+    if (!state.progress.textbookAnnotations[subjKey][lessonNum]) state.progress.textbookAnnotations[subjKey][lessonNum] = [];
+
+    state.progress.textbookAnnotations[subjKey][lessonNum].push({ text, color });
+    const tbViewer = document.getElementById('textbook-article');
+    applyHighlightToDom(text, color, tbViewer);
+    saveProgress();
+  }
+
+  function removeTextbookHighlightForSelection() {
+    if (!pendingSelectionText || !textbookActiveSubject || !textbookActiveLesson) return;
+    const subjKey = textbookActiveSubject;
+    const lessonNum = String(textbookActiveLesson);
+    const list = (state.progress.textbookAnnotations?.[subjKey] || {})[lessonNum] || [];
+    const idx = list.findIndex((a) => a.text === pendingSelectionText);
+    if (idx !== -1) list.splice(idx, 1);
+
+    if (currentTextbookRaw) {
+      const articleEl = document.getElementById('textbook-article');
+      if (articleEl) {
+        const withMath = parseMathExpressions(currentTextbookRaw);
+        articleEl.innerHTML = window.marked ? window.marked.parse(withMath) : withMath;
+        applySavedTextbookHighlightsToDom();
+      }
+    }
+    saveProgress();
+  }
+
+  function applySavedTextbookHighlightsToDom() {
+    if (!textbookActiveSubject || !textbookActiveLesson) return;
+    const subjKey = textbookActiveSubject;
+    const lessonNum = String(textbookActiveLesson);
+    const list = (state.progress.textbookAnnotations?.[subjKey] || {})[lessonNum] || [];
+    const tbViewer = document.getElementById('textbook-article');
+    if (!tbViewer) return;
+    list.forEach((a) => applyHighlightToDom(a.text, a.color, tbViewer));
+  }
+
   /**
    * DOM-safe recursive text highlighting.
-   * Walks text nodes under the notes viewer and wraps the first
-   * matching occurrence of `text` in a <mark>, without touching
-   * markup (so KaTeX spans / existing <mark> tags survive intact).
+   * Walks text nodes under target container (or notes viewer) and wraps
+   * matching occurrence of `text` in a <mark>, without touching KaTeX or tags.
    */
-  function applyHighlightToDom(text, color) {
-    const viewer = document.getElementById('notes-viewer');
-    if (!text) return;
+  function applyHighlightToDom(text, color, targetContainer = null) {
+    const viewer = targetContainer || document.getElementById('notes-viewer');
+    if (!viewer || !text) return;
 
     const walker = document.createTreeWalker(viewer, NodeFilter.SHOW_TEXT, {
       acceptNode(node) {
@@ -1895,6 +2117,7 @@
   // ---------------------------------------------------------------
   let textbookActiveSubject = null;
   let textbookActiveLesson = null;
+  let currentTextbookRaw = '';
   let textbookActiveMode = 'formatted'; // 'formatted' | 'pdf'
 
   async function loadTextbookPage(targetLessonNum = null) {
@@ -1998,12 +2221,14 @@
       const res = await fetch(`/api/textbook/${encodeURIComponent(subjectKey)}/${encodeURIComponent(filename)}`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const md = await res.text();
+      currentTextbookRaw = md;
 
       const withMath = parseMathExpressions(md);
       const html = window.marked ? window.marked.parse(withMath) : withMath;
       articleEl.innerHTML = html;
 
       buildTextbookOutline(articleEl, tocEl);
+      applySavedTextbookHighlightsToDom();
 
     } catch (err) {
       if (articleEl) {
