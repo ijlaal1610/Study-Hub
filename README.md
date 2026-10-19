@@ -21,6 +21,11 @@ A distraction-free, local-first, offline-ready study platform and active-recall 
   - **Flashcards:** Tap-to-flip cards generated automatically from bold terms and definitions in your notes.
   - **Interactive MCQ Quizzes:** Instant right/wrong feedback, detailed explanations, question progress tracking, and highest score history per lesson.
   - **Self-Assessment Q&A:** Test your memory by typing your answer before revealing and comparing it with the model answer.
+- ✨ **High-Yield AI Study Engine (Zero Distraction / Zero Gimmicks)**
+  - **Subjective Answer Grader:** Evaluates your typed practice answer against board-standard model solutions. Generates a breakdown score out of 4, tags key concepts captured vs missing keywords, and gives a 1-sentence examiner tip for securing full marks.
+  - **Notes Micro-Tutor:** Highlight any text or formula in your notes to pop up an instant 2-sentence simplified explanation (`💡 Explain`) or everyday real-world analogy (`🦄 Analogy`) with KaTeX math rendering.
+  - **1-Click Lesson Ingestion:** Paste text or drop a chapter PDF to automatically synthesize comprehensive Markdown study notes with bold flashcard terms, 6–8 model Q&As, and 8–10 MCQs in under 30 seconds.
+  - **Multi-AI Engine:** Switch effortlessly between Google Gemini (Gemini 3.5 Flash-Lite), NVIDIA NIM (Llama 3.2), OpenAI (GPT-4o), DeepSeek (V3/R1), Groq, or local Ollama from the Manage panel. Includes a live connection latency tester.
 - 🗺️ **Concept Mind Maps**
   - Visual summary flowcharts and concept trees for rapid high-yield chapter revision.
 - 📜 **PYQ Vault (Past Papers & Worked Solutions)**
