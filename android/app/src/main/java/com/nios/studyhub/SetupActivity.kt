@@ -18,7 +18,7 @@ class SetupActivity : AppCompatActivity() {
         setContentView(b.root)
 
         val prefs = Prefs(this)
-        prefs.serverUrl?.let { b.etServerUrl.setText(it) }
+        b.etServerUrl.setText(prefs.serverUrl)
 
         b.btnConnect.setOnClickListener { attempt(prefs) }
         b.etServerUrl.setOnEditorActionListener { _, id, _ ->
