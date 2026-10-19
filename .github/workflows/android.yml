@@ -7,9 +7,8 @@ name: Android Build
 on:
   push:
     branches: [ main ]
-    paths:
-      - 'android/**'
-      - '.github/workflows/android.yml'
+    tags:
+      - 'v*'
   workflow_dispatch:
     inputs:
       build_type:
@@ -22,6 +21,8 @@ on:
           - debug
           - both
 
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -103,7 +104,13 @@ jobs:
           path: android/app/build/outputs/apk/debug/*.apk
           retention-days: 14
 
-      # ── 8. GitHub Release (tag only) ─────────────────────────────
+      # ── 8. Prepare named APK for Release ────────────────────────
+      - name: Stage Release APK
+        run: |
+          mkdir -p dist
+          cp android/app/build/outputs/apk/release/app-release.apk dist/study-hub.apk || cp android/app/build/outputs/apk/release/*.apk dist/study-hub.apk
+
+      # ── 9. GitHub Release (tag only) ─────────────────────────────
       - name: Create GitHub Release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
@@ -113,14 +120,14 @@ jobs:
             ## Study Hub — Android App (${{ github.ref_name }})
 
             ### Install
-            Download `app-release.apk` below and open it on your Android device.
+            Download `study-hub.apk` below and open it on your Android device.
 
             ### What's new in this build:
-            - Private Access Nginx HTTP Basic Auth support (auto-login dialog on first launch with credentials cached).
-            - Authenticated PDF document downloads via Android DownloadManager.
-            - Full textbook highlighting & AI Micro-Tutor (Explain & Analogy).
-            - Dual automatic focus timer & manual incremental study timer with audio alerts.
-          files: android/app/build/outputs/apk/release/*.apk
+            - **Private Access HTTP Basic Auth**: First launch automatically prompts for credentials once, saves them in the app's secure cache, and never asks again.
+            - **Authenticated PDF Downloads**: PDF downloads via Android DownloadManager automatically include authentication headers.
+            - **Textbook AI Micro-Tutor & Highlighting**: Textbooks now support Explain & Analogy popovers and color-coded persistent highlights.
+            - **Dual Study Timer**: Automatic focus countdown and manual increment modes with audio chimes.
+          files: dist/study-hub.apk
           draft: false
           prerelease: false
         env:
