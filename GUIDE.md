@@ -1,6 +1,8 @@
 # Study Hub — Complete User & Architecture Guide
 
-Welcome to **Study Hub** — a distraction-free, local-first study assistant and exam revision platform for NIOS Class 12 Senior Secondary students (Economics Code 318).
+Welcome to **Study Hub** — a distraction-free, local-first study assistant and exam revision platform.
+
+Study Hub is designed to host **any subject or curriculum** (with NIOS Class 12 Economics 318 included as an out-of-the-box pre-populated reference subject). You can add new subjects, upload chapters, write notes, practice quizzes, and organize past exam papers for any course.
 
 This guide explains how every screen works, how to use the built-in offline tools, how content is authored and formatted, and how the app is structured.
 
@@ -19,16 +21,17 @@ This guide explains how every screen works, how to use the built-in offline tool
    - [Full-Text Search](#full-text-search)
    - [Manage (Content Editor & Offline Storage)](#manage)
    - [Guide](#guide)
-3. [In-App Offline Storage & Downloads](#3-in-app-offline-storage--downloads)
-4. [Mobile Installation (iOS & Android)](#4-mobile-installation-ios--android)
-5. [Content Formatting & Markdown Standards](#5-content-formatting--markdown-standards)
-6. [Database, Backup & Administration](#6-database-backup--administration)
+3. [Multi-Subject Architecture](#3-multi-subject-architecture)
+4. [In-App Offline Storage & Downloads](#4-in-app-offline-storage--downloads)
+5. [Mobile Installation (iOS & Android)](#5-mobile-installation-ios--android)
+6. [Content Formatting & Markdown Standards](#6-content-formatting--markdown-standards)
+7. [Database, Backup & Administration](#7-database-backup--administration)
 
 ---
 
 ## 1. Quick Overview & Philosophy
 
-Study Hub is designed around three core principles:
+Study Hub is built around three core principles:
 1. **Zero Distraction:** No notifications, advertisements, tracking analytics, or social feeds. Every second spent in the app is focused entirely on learning.
 2. **Active Recall & Testing:** Rather than passive reading, every chapter is paired with flashcards, self-assessment question-and-answer prompts, and interactive quizzes.
 3. **Local-First & Offline-Ready:** Your notes, highlights, quiz scores, and downloaded books live directly inside your device's browser/app storage. You can study in airplane mode without internet access.
@@ -38,20 +41,20 @@ Study Hub is designed around three core principles:
 ## 2. Tour of the App Screens
 
 ### Dashboard
-The central overview of your exam preparation:
+The central overview of your exam preparation across all subjects:
 - **Study Goal Radial:** Log daily study time with `+5 min` or `+15 min` buttons. Set your daily target in minutes. The progress ring fills as you hit your goal and resets daily.
 - **Exam Countdown:** Displays days remaining until your exam start date.
-- **Subject Cards:** Overview of total lessons, completed lessons percentage, and quick-launch buttons to continue reading.
+- **Subject Cards:** Overview of total lessons, completed lessons percentage, and quick-launch buttons to continue reading for each registered subject.
 
 ---
 
 ### Official Textbooks
-Access verbatim official NIOS textbooks with two viewing modes:
+Read official textbooks and reference books with two viewing modes:
 1. **Clean Reader Mode:**
-   - Distraction-free, beautifully formatted reading view of all 29 lessons across Book 1 and Book 2.
+   - Distraction-free, beautifully formatted reading view of textbook chapters with clean typography.
    - Includes a sticky **Chapter Outline** on the left for one-tap navigation across sections.
 2. **Original PDF Mode (In-App Canvas Viewer):**
-   - Renders the exact official NIOS Book 1 and Book 2 PDFs directly inside the app using a built-in Mozilla PDF.js canvas engine.
+   - Renders official textbook PDFs directly inside the app using a built-in Mozilla PDF.js canvas engine.
    - Features page navigation (`< Prev` / `Next >`), page count indicators, Zoom In/Out, and **Fit to Width**.
    - **Save Book Offline Button:** Downloads and caches the full book inside the app for offline reading. Shows a **`✓ Saved Offline`** badge when available.
 
@@ -62,10 +65,10 @@ A 3-column study desk layout:
 - **Left Column:**
   - **Contents Tab:** Interactive Table of Contents generated from `#` and `##` headings.
   - **Highlights Log:** Review all highlighted passages from the lesson with one-tap jump and delete controls.
-  - **Blueprint Tab:** NIOS exam blueprint showing module-wise marks distribution.
+  - **Blueprint Tab:** Exam blueprint showing marks weightage breakdown.
 - **Middle Column:**
   - Formatted revision notes with paper margin rule styling.
-  - **KaTeX Math Engine:** Renders formulas (e.g. $Y = C + I + G + (X - M)$, $\text{MPC} + \text{MPS} = 1$) locally with mathematical precision.
+  - **KaTeX Math Engine:** Renders mathematical formulas and scientific notation locally with precision.
   - **Interactive Highlighting:** Select any text to highlight in **Yellow**, **Green**, or **Pink**. Highlights are saved automatically and reappear whenever you return to the lesson.
 - **Right Column (Recall Sidebar):**
   - **Key Terms:** Tap-to-flip flashcards extracted from the lesson's key definitions.
@@ -74,15 +77,15 @@ A 3-column study desk layout:
 ---
 
 ### Concept Mind Maps
-High-yield visual summary flowcharts and concept trees:
-- Covers core macro and microeconomic frameworks (National Income, Money & Banking, Determination of Income & Employment).
-- Fullscreen and Zoom controls for exploring complex diagrams during rapid revision.
+Visual summary flowcharts and concept trees for rapid high-yield revision:
+- Explores high-level frameworks and chapter relationships.
+- Fullscreen and Zoom controls for exploring complex diagrams.
 
 ---
 
 ### PYQ Vault (Past Papers & Solutions)
-A curated archive of official examination materials:
-- **Exam Papers:** Official NIOS Class 12 question papers (April 2024, Oct 2024, April 2025).
+A curated archive of examination materials for the selected subject:
+- **Exam Papers:** Official past year question papers.
 - **Worked Solutions:** Step-by-step master solutions with marking scheme points.
 - **DPPs & Slides:** Daily Practice Problem sets and doubt class slide decks.
 - **Filter Pills:** Quickly filter by `All`, `Exam Papers`, `Solutions`, `DPP`, or `Class Slides`.
@@ -99,8 +102,8 @@ A dedicated full-screen self-testing environment with three sub-tabs:
 ---
 
 ### Full-Text Search
-Instant search across all 29 chapters of lesson notes:
-- Type any term (e.g., `inflation`, `repo rate`, `oligopoly`).
+Instant search across all lesson notes:
+- Type any term to search across all chapters in the active subject.
 - Results show matching lesson names and excerpts. Click any result to jump directly to that chapter.
 
 ---
@@ -115,7 +118,7 @@ The administration and offline maintenance workspace with two views:
 
 #### View 2: Offline Storage & Downloads Manager
 - **Storage Gauge:** Displays total MB cached inside the app across all materials.
-- **Official Textbooks:** Check download status of Book 1 & Book 2, read directly in app, or delete offline cache to save space.
+- **Official Textbooks:** Check download status of books, read directly in app, or delete offline cache to save space.
 - **Lesson Packages:** Lists all cached lesson notes, Q&A, and MCQs with one-tap removal.
 - **Past Year Papers:** Lists all offline PYQ documents with direct read and delete buttons.
 - **Clear All:** Safely remove all cached offline files in a single click.
@@ -123,11 +126,26 @@ The administration and offline maintenance workspace with two views:
 ---
 
 ### Guide
-This documentation tab, rendered directly from `GUIDE.md` so updates are immediately available to every student.
+This documentation tab, rendered directly from `GUIDE.md` so updates are immediately available to every user.
 
 ---
 
-## 3. In-App Offline Storage & Downloads
+## 3. Multi-Subject Architecture
+
+Study Hub is completely modular and subject-agnostic. You can manage existing subjects or add brand new courses directly through the **Manage** page:
+
+1. Click **Manage** in the top navigation bar.
+2. In the **Subjects** panel, click **+** to add a new subject (e.g. `Accountancy`, `Physics`, `Mathematics`, `Business Studies`).
+3. Fill in:
+   - **Name:** The human-friendly display name (e.g., `Accountancy (Class 12)`).
+   - **Key:** A unique identifier containing only letters, numbers, and underscores (e.g., `Accountancy_Class12`).
+4. Select the newly created subject and click **+** in the **Lessons** panel to add chapters.
+5. Drop matching PDFs, PYQ papers, and mind maps into `data/materials/<subject_key>/`.
+6. All dropdown selectors across the app (Textbooks, Notes, Practice, PYQs) automatically adapt to the active subject.
+
+---
+
+## 4. In-App Offline Storage & Downloads
 
 ### How It Works
 - Study Hub uses modern browser sandboxed storage (**Cache API** + **IndexedDB**).
@@ -142,7 +160,7 @@ This documentation tab, rendered directly from `GUIDE.md` so updates are immedia
 
 ---
 
-## 4. Mobile Installation (iOS & Android)
+## 5. Mobile Installation (iOS & Android)
 
 ### iOS (iPhone & iPad)
 1. Open **`https://study.lumeza.in`** in **Safari**.
@@ -159,7 +177,7 @@ This documentation tab, rendered directly from `GUIDE.md` so updates are immedia
 
 ---
 
-## 5. Content Formatting & Markdown Standards
+## 6. Content Formatting & Markdown Standards
 
 ### 1. Notes Formatting (`data/notes/`)
 ```markdown
@@ -174,23 +192,21 @@ General explanatory text goes here. Highlight important concepts with bolding.
 * **Inflation**: A sustained increase in the general price level of goods and services in an economy over time.
 
 ### Formulas & Mathematical Equations
-The Keynesian aggregate expenditure equation:
+Wrap inline formulas in `$ ... $` and display blocks in `$$ ... $$`:
 
 $$ Y = C + I + G + (X - M) $$
-
-where $C$ is private consumption, $I$ is investment, $G$ is government expenditure, and $(X - M)$ represents net exports.
 ```
 
 ### 2. Q&A Practice Formatting (`data/qa/`)
 ```markdown
-## Q1. What is the difference between direct and indirect taxes?
+## Q1. What is the fundamental problem of an economy?
 
-**Answer:** Direct taxes (like income tax and corporate tax) are levied directly on an individual's or entity's income and wealth, and their burden cannot be shifted to others. Indirect taxes (like GST) are levied on goods and services, and their monetary burden is shifted to the final consumer.
+**Answer:** The fundamental problem is the scarcity of productive resources relative to unlimited human wants, necessitating choices regarding allocation and distribution.
 ```
 
 ### 3. MCQ Quiz Formatting (`data/mcq/`)
 ```markdown
-## Q1. Which institution in India is responsible for regulating monetary policy?
+## Q1. Which institution in India regulates monetary policy?
 A) Ministry of Finance
 B) Reserve Bank of India (RBI)
 C) NITI Aayog
@@ -198,12 +214,12 @@ D) Securities and Exchange Board of India (SEBI)
 
 **Answer:** B
 
-**Explanation:** The Reserve Bank of India acts as the central bank and controls money supply, interest rates, and inflation through its monetary policy instruments.
+**Explanation:** The Reserve Bank of India controls monetary policy, liquidity, and interest rates.
 ```
 
 ---
 
-## 6. Database, Backup & Administration
+## 7. Database, Backup & Administration
 
 ### SQLite Database
 All application data (subjects, lessons, content, highlights, user progress, quiz scores) is stored in a single SQLite database:
@@ -232,4 +248,4 @@ journalctl -u nios-study-hub -f
 
 ---
 
-*Study Hub — Built for high-efficiency, distraction-free board exam preparation.*
+*Study Hub — Built for high-efficiency, distraction-free study and exam preparation.*
