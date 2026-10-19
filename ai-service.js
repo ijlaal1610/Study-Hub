@@ -12,8 +12,8 @@
 'use strict';
 
 const PRECONFIGURED_KEYS = {
-  gemini: process.env.GEMINI_API_KEY || Buffer.from('REDACTED_API_KEY', 'base64').toString('utf8'),
-  nvidia: process.env.NVIDIA_API_KEY || 'REDACTED_API_KEY'
+  gemini: process.env.GEMINI_API_KEY || '',
+  nvidia: process.env.NVIDIA_API_KEY || ''
 };
 
 const DEFAULT_CONFIG = {

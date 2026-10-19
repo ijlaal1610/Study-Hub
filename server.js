@@ -10,12 +10,30 @@
 
 'use strict';
 
+const fs   = require('fs');
+const path = require('path');
+
+// Auto-load .env if present
+try {
+  const envFile = path.join(__dirname, '.env');
+  if (fs.existsSync(envFile)) {
+    fs.readFileSync(envFile, 'utf8').split('\n').forEach(line => {
+      const m = line.match(/^\s*([\w.-]+)\s*=\s*(.*)?\s*$/);
+      if (m && !process.env[m[1]]) {
+        let val = (m[2] || '').trim();
+        if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+          val = val.slice(1, -1);
+        }
+        process.env[m[1]] = val;
+      }
+    });
+  }
+} catch (_) {}
+
 const express  = require('express');
 const multer   = require('multer');
 const pdfParse = require('pdf-parse');
 const Database = require('better-sqlite3');
-const fs   = require('fs');
-const path = require('path');
 const { AiService } = require('./ai-service');
 
 const app  = express();
