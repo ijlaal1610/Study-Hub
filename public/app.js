@@ -538,6 +538,7 @@
         p.dailyStudyGoals || {}
       ),
       annotations: p.annotations || {},
+      textbookAnnotations: p.textbookAnnotations || {},
       quizScores: p.quizScores || {}
     };
   }
@@ -1141,18 +1142,19 @@
   // ---------------------------------------------------------------
   let pendingSelectionText = '';
   let pendingSelectionInTextbook = false;
+  let pendingSelectionRange = null;
 
   function bindSelectionTooltip() {
-    const notesViewer = document.getElementById('notes-viewer');
     const tooltip = document.getElementById('selection-tooltip');
 
-    document.addEventListener('mouseup', (e) => {
+    function handleSelection() {
       const sel = window.getSelection();
       const text = sel ? sel.toString().trim() : '';
+      const notesViewer = document.getElementById('notes-viewer');
       const textbookViewer = document.getElementById('textbook-article');
 
-      const inNotes = notesViewer && notesViewer.contains(sel.anchorNode);
-      const inTextbook = textbookViewer && textbookViewer.contains(sel.anchorNode);
+      const inNotes = Boolean(notesViewer && sel && sel.anchorNode && notesViewer.contains(sel.anchorNode));
+      const inTextbook = Boolean(textbookViewer && sel && sel.anchorNode && textbookViewer.contains(sel.anchorNode));
 
       if (!text || (!inNotes && !inTextbook)) {
         tooltip.style.display = 'none';
@@ -1161,14 +1163,31 @@
 
       pendingSelectionText = text;
       pendingSelectionInTextbook = inTextbook;
-      const range = sel.getRangeAt(0);
-      const rect = range.getBoundingClientRect();
-      const containerRect = document.body.getBoundingClientRect();
+      try {
+        pendingSelectionRange = sel.getRangeAt(0).cloneRange();
+      } catch (_) {
+        pendingSelectionRange = null;
+      }
 
+      if (!pendingSelectionRange) {
+        tooltip.style.display = 'none';
+        return;
+      }
+
+      const rect = pendingSelectionRange.getBoundingClientRect();
+      if (!rect || (rect.width === 0 && rect.height === 0)) {
+        tooltip.style.display = 'none';
+        return;
+      }
+
+      const containerRect = document.body.getBoundingClientRect();
       tooltip.style.display = 'flex';
-      tooltip.style.top = `${rect.top - containerRect.top - 38}px`;
-      tooltip.style.left = `${rect.left - containerRect.left + rect.width / 2 - 60}px`;
-    });
+      tooltip.style.top = `${Math.max(10, rect.top - containerRect.top - 42)}px`;
+      tooltip.style.left = `${Math.max(10, Math.min(window.innerWidth - 180, rect.left - containerRect.left + rect.width / 2 - 70))}px`;
+    }
+
+    document.addEventListener('mouseup', handleSelection);
+    document.addEventListener('touchend', () => setTimeout(handleSelection, 60));
 
     document.addEventListener('mousedown', (e) => {
       if (!tooltip.contains(e.target)) {
@@ -1187,13 +1206,14 @@
           }
         } else if (pendingSelectionText) {
           if (pendingSelectionInTextbook) {
-            addTextbookHighlight(pendingSelectionText, color);
+            addTextbookHighlight(pendingSelectionText, color, pendingSelectionRange);
           } else {
-            addHighlight(pendingSelectionText, color);
+            addHighlight(pendingSelectionText, color, pendingSelectionRange);
           }
         }
         tooltip.style.display = 'none';
-        window.getSelection().removeAllRanges();
+        pendingSelectionRange = null;
+        try { window.getSelection().removeAllRanges(); } catch (_) {}
       });
     });
 
@@ -1269,7 +1289,51 @@
     });
   }
 
-  function addHighlight(text, color) {
+  function highlightRangeDirectly(range, color) {
+    if (!range || range.collapsed) return null;
+    const mark = document.createElement('mark');
+    mark.className = `user-highlight ${color}`;
+    try {
+      if (range.startContainer === range.endContainer && range.startContainer.nodeType === Node.TEXT_NODE) {
+        range.surroundContents(mark);
+        return mark;
+      }
+      const fragment = range.extractContents();
+      mark.appendChild(fragment);
+      range.insertNode(mark);
+      return mark;
+    } catch (e) {
+      console.warn('highlightRangeDirectly fallback', e);
+      return null;
+    }
+  }
+
+  function getRangeOccurrence(range, container, text) {
+    try {
+      const preRange = document.createRange();
+      preRange.selectNodeContents(container);
+      preRange.setEnd(range.startContainer, range.startOffset);
+      const preText = preRange.toString();
+      
+      let occ = 0;
+      let pos = 0;
+      while ((pos = preText.indexOf(text, pos)) !== -1) {
+        occ++;
+        pos += text.length;
+      }
+      
+      const prefix = preText.slice(-30);
+      const postRange = document.createRange();
+      postRange.selectNodeContents(container);
+      postRange.setStart(range.endContainer, range.endOffset);
+      const suffix = postRange.toString().slice(0, 30);
+      return { occurrence: occ, prefix, suffix };
+    } catch (_) {
+      return { occurrence: 0, prefix: '', suffix: '' };
+    }
+  }
+
+  function addHighlight(text, color, range = null) {
     if (!state.currentSubjectKey || !state.currentLesson) return;
     const subjKey = state.currentSubjectKey;
     const lessonNum = String(state.currentLesson.number);
@@ -1277,8 +1341,23 @@
     if (!state.progress.annotations[subjKey]) state.progress.annotations[subjKey] = {};
     if (!state.progress.annotations[subjKey][lessonNum]) state.progress.annotations[subjKey][lessonNum] = [];
 
-    state.progress.annotations[subjKey][lessonNum].push({ text, color });
-    applyHighlightToDom(text, color);
+    const notesViewer = document.getElementById('notes-viewer');
+    let occInfo = { occurrence: 0, prefix: '', suffix: '' };
+    if (range && notesViewer) {
+      occInfo = getRangeOccurrence(range, notesViewer, text);
+      highlightRangeDirectly(range, color);
+    } else {
+      applyHighlightToDom({ text, color, ...occInfo }, notesViewer);
+    }
+
+    state.progress.annotations[subjKey][lessonNum].push({
+      text,
+      color,
+      occurrence: occInfo.occurrence,
+      prefix: occInfo.prefix,
+      suffix: occInfo.suffix
+    });
+
     renderHighlights();
     saveProgress();
   }
@@ -1296,8 +1375,6 @@
     const idx = list.findIndex((a) => a.text === text);
     if (idx !== -1) list.splice(idx, 1);
 
-    // Re-render notes from scratch and re-apply remaining highlights
-    // (simplest reliable way to "unwrap" a <mark>).
     renderNotes(state.currentNotesRaw);
     renderToc();
     renderHighlights();
@@ -1309,11 +1386,12 @@
     const subjKey = state.currentSubjectKey;
     const lessonNum = String(state.currentLesson.number);
     const list = (state.progress.annotations[subjKey] || {})[lessonNum] || [];
-    list.forEach((a) => applyHighlightToDom(a.text, a.color));
+    const notesViewer = document.getElementById('notes-viewer');
+    list.forEach((a) => applyHighlightToDom(a, notesViewer));
   }
 
   // ---------------- Textbook Highlighting Helpers ----------------
-  function addTextbookHighlight(text, color) {
+  function addTextbookHighlight(text, color, range = null) {
     if (!textbookActiveSubject || !textbookActiveLesson) return;
     const subjKey = textbookActiveSubject;
     const lessonNum = String(textbookActiveLesson);
@@ -1322,9 +1400,23 @@
     if (!state.progress.textbookAnnotations[subjKey]) state.progress.textbookAnnotations[subjKey] = {};
     if (!state.progress.textbookAnnotations[subjKey][lessonNum]) state.progress.textbookAnnotations[subjKey][lessonNum] = [];
 
-    state.progress.textbookAnnotations[subjKey][lessonNum].push({ text, color });
     const tbViewer = document.getElementById('textbook-article');
-    applyHighlightToDom(text, color, tbViewer);
+    let occInfo = { occurrence: 0, prefix: '', suffix: '' };
+    if (range && tbViewer) {
+      occInfo = getRangeOccurrence(range, tbViewer, text);
+      highlightRangeDirectly(range, color);
+    } else {
+      applyHighlightToDom({ text, color, ...occInfo }, tbViewer);
+    }
+
+    state.progress.textbookAnnotations[subjKey][lessonNum].push({
+      text,
+      color,
+      occurrence: occInfo.occurrence,
+      prefix: occInfo.prefix,
+      suffix: occInfo.suffix
+    });
+
     saveProgress();
   }
 
@@ -1354,17 +1446,23 @@
     const list = (state.progress.textbookAnnotations?.[subjKey] || {})[lessonNum] || [];
     const tbViewer = document.getElementById('textbook-article');
     if (!tbViewer) return;
-    list.forEach((a) => applyHighlightToDom(a.text, a.color, tbViewer));
+    list.forEach((a) => applyHighlightToDom(a, tbViewer));
   }
 
   /**
-   * DOM-safe recursive text highlighting.
-   * Walks text nodes under target container (or notes viewer) and wraps
-   * matching occurrence of `text` in a <mark>, without touching KaTeX or tags.
+   * DOM-safe recursive text highlighting with exact occurrence matching.
+   * Walks text nodes under target container and wraps only the exact occurrence
+   * of `text` in a <mark>, without touching KaTeX, scripts, or existing marks.
    */
-  function applyHighlightToDom(text, color, targetContainer = null) {
+  function applyHighlightToDom(annotation, targetContainer = null) {
     const viewer = targetContainer || document.getElementById('notes-viewer');
-    if (!viewer || !text) return;
+    if (!viewer || !annotation) return;
+
+    const text = typeof annotation === 'string' ? annotation : annotation.text;
+    const color = typeof annotation === 'object' ? annotation.color : 'yellow';
+    const targetOcc = typeof annotation === 'object' && typeof annotation.occurrence === 'number' ? annotation.occurrence : null;
+
+    if (!text) return;
 
     const walker = document.createTreeWalker(viewer, NodeFilter.SHOW_TEXT, {
       acceptNode(node) {
@@ -1372,32 +1470,49 @@
         if (parentTag === 'SCRIPT' || parentTag === 'STYLE' || parentTag === 'MARK') {
           return NodeFilter.FILTER_REJECT;
         }
-        // Skip KaTeX-rendered math nodes entirely.
-        if (node.parentNode && node.parentNode.closest && node.parentNode.closest('.katex')) {
+        if (node.parentNode && node.parentNode.closest && (node.parentNode.closest('.katex') || node.parentNode.closest('mark.user-highlight'))) {
           return NodeFilter.FILTER_REJECT;
         }
         return NodeFilter.FILTER_ACCEPT;
       }
     });
 
-    let node;
-    while ((node = walker.nextNode())) {
-      const idx = node.nodeValue.indexOf(text);
-      if (idx === -1) continue;
+    const textNodes = [];
+    let n;
+    while ((n = walker.nextNode())) {
+      textNodes.push(n);
+    }
 
-      const range = document.createRange();
-      range.setStart(node, idx);
-      range.setEnd(node, idx + text.length);
+    let globalOcc = 0;
+    for (const node of textNodes) {
+      let searchPos = 0;
+      while (true) {
+        const idx = node.nodeValue.indexOf(text, searchPos);
+        if (idx === -1) break;
 
-      const mark = document.createElement('mark');
-      mark.className = `user-highlight ${color}`;
-      try {
-        range.surroundContents(mark);
-      } catch (e) {
-        // Range spans multiple nodes unexpectedly — skip rather than corrupt DOM.
-        continue;
+        const isMatch = (targetOcc === null) ? true : (globalOcc === targetOcc);
+        globalOcc++;
+
+        if (isMatch) {
+          const range = document.createRange();
+          range.setStart(node, idx);
+          range.setEnd(node, idx + text.length);
+          const mark = document.createElement('mark');
+          mark.className = `user-highlight ${color}`;
+          try {
+            range.surroundContents(mark);
+          } catch (_) {
+            try {
+              const fragment = range.extractContents();
+              mark.appendChild(fragment);
+              range.insertNode(mark);
+            } catch (__) {}
+          }
+          return; // highlight successfully applied to target occurrence
+        }
+
+        searchPos = idx + text.length;
       }
-      return; // only wrap first occurrence per call
     }
   }
 
