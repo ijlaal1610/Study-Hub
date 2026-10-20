@@ -103,9 +103,10 @@ A curated archive of examination materials for the selected subject:
 
 ### Practice Lab & AI Answer Grader
 A dedicated full-screen self-testing environment with three sub-tabs:
-1. **Flashcards:** Full-page cards for active recall. Tap to flip between Term and Definition. Use Previous/Next buttons or keyboard arrows to review.
-2. **Quiz (MCQ):** Practice multi-choice questions one by one. Instant feedback with correct answer highlights and detailed explanations. Tracks best score per lesson.
-3. **Q&A & Subjective Answer Grader:** Full-width self-assessment testing. Type your answers from memory and choose:
+1. **Flashcards & Leitner Spaced-Repetition:** Full-page cards for active recall. Tap to flip between Term and Definition. Rate cards into **Box 1 (Hard · Daily)**, **Box 2 (Good · 3 Days)**, or **Box 3 (Mastered)**. Use the top filter pills to focus your practice strictly on terms you need to review.
+2. **Quiz (MCQ) & Timed Mock Exam Mode:** Practice multi-choice questions with instant feedback and explanations, or test exam readiness in **Timed Mock Exam Mode** (15m Speed Drill, 30m Test, or 60m Board Simulation). Includes a live countdown timer and detailed post-exam scorecard showing accuracy, marks lost, and time taken.
+3. **Automatic Revision Queue:** Any question missed during a quiz is automatically queued into your **Revision Queue** on the Dashboard. One tap on **"Practice Mistakes"** starts a targeted recovery quiz until every question is mastered.
+4. **Q&A & Subjective Answer Grader:** Full-width self-assessment testing. Type your answers from memory and choose:
    - **Reveal & Compare:** Reveals model answer for manual self-comparison (100% offline).
    - **Grade with AI:** Senior board examiner AI grades your handwritten/typed draft against official marking schemes. Awards a score out of 4, tags key concepts captured vs missing terms, and provides a 1-sentence examiner pro-tip for full marks.
 

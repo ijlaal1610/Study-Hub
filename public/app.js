@@ -472,11 +472,19 @@
     practiceLesson: null,
     practiceFlashcards: [],
     practiceFlashcardIndex: 0,
+    practiceFcFilter: 'all', // 'all' | '1' | '2' | '3'
     quiz: {
       questions: [],
       index: 0,
       score: 0,
-      review: []   // { question, picked, correct, isRight }
+      review: [],   // { question, picked, correct, isRight, options, explanation }
+      mode: 'standard', // 'standard' | 'timed-15' | 'timed-30' | 'timed-60'
+      timedMode: false,
+      timeLimitSeconds: 0,
+      timeRemainingSeconds: 0,
+      timerInterval: null,
+      startTime: null,
+      isWeakReview: false
     }
   };
 
@@ -504,21 +512,45 @@
     bindManage();
     bindPractice();
 
-    window.addEventListener('online', updateDownloadButtonState);
+    window.addEventListener('online', () => {
+      updateDownloadButtonState();
+      flushSyncQueue();
+    });
     window.addEventListener('offline', updateDownloadButtonState);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && navigator.onLine) {
+        flushSyncQueue();
+      }
+    });
     registerServiceWorker();
 
+    // 1. Immediately hydrate from localStorage backup for 0ms startup and full offline reliability
+    const localSaved = localStorage_safeGet('study_hub_progress_local');
+    if (localSaved) {
+      try {
+        state.progress = normalizeProgress(JSON.parse(localSaved));
+      } catch (_) {}
+    }
+
     try {
-      const [subjects, progress] = await Promise.all([
+      const [subjects, remoteProgress] = await Promise.all([
         apiGet('/api/subjects'),
-        apiGet('/api/progress')
+        apiGet('/api/progress').catch(() => null)
       ]);
       state.subjects = subjects;
-      state.progress = normalizeProgress(progress);
+      if (remoteProgress) {
+        state.progress = mergeProgress(state.progress, remoteProgress);
+        saveProgressLocal();
+        if (localStorage_safeGet('study_hub_sync_pending')) {
+          flushSyncQueue();
+        }
+      } else if (!state.progress) {
+        state.progress = normalizeProgress({});
+      }
     } catch (err) {
-      console.error('Failed to load initial data', err);
-      state.subjects = [];
-      state.progress = normalizeProgress({});
+      console.warn('Network offline or initial fetch failed, using local/cached state:', err);
+      if (!state.subjects) state.subjects = [];
+      if (!state.progress) state.progress = normalizeProgress({});
     }
 
     renderWeightageBlueprint();
@@ -530,6 +562,7 @@
   }
 
   function normalizeProgress(p) {
+    p = p || {};
     return {
       completedLessons: p.completedLessons || {},
       examCommencementDate: p.examCommencementDate || null,
@@ -539,7 +572,9 @@
       ),
       annotations: p.annotations || {},
       textbookAnnotations: p.textbookAnnotations || {},
-      quizScores: p.quizScores || {}
+      quizScores: p.quizScores || {},
+      flashcardMastery: p.flashcardMastery || {},
+      weakQuestions: Array.isArray(p.weakQuestions) ? p.weakQuestions : []
     };
   }
 
@@ -547,12 +582,196 @@
     return new Date().toISOString().slice(0, 10);
   }
 
+  // Local storage safe utilities
+  function localStorage_safeGet(key) {
+    try { return window.localStorage.getItem(key); } catch (e) { return null; }
+  }
+  function localStorage_safeSet(key, value) {
+    try { window.localStorage.setItem(key, value); } catch (e) { /* no-op */ }
+  }
+  function localStorage_safeRemove(key) {
+    try { window.localStorage.removeItem(key); } catch (e) { /* no-op */ }
+  }
+
+  function saveProgressLocal() {
+    if (!state.progress) return;
+    localStorage_safeSet('study_hub_progress_local', JSON.stringify(state.progress));
+  }
+
   async function saveProgress() {
+    saveProgressLocal();
+    if (navigator.onLine) {
+      try {
+        await apiPost('/api/progress', state.progress);
+        localStorage_safeRemove('study_hub_sync_pending');
+      } catch (err) {
+        console.warn('[Sync] Failed to sync progress to server; stored locally for retry:', err);
+        localStorage_safeSet('study_hub_sync_pending', 'true');
+      }
+    } else {
+      localStorage_safeSet('study_hub_sync_pending', 'true');
+    }
+  }
+
+  async function flushSyncQueue() {
+    if (!navigator.onLine || !state.progress) return;
+    const hasPending = localStorage_safeGet('study_hub_sync_pending');
+    if (!hasPending) return;
     try {
       await apiPost('/api/progress', state.progress);
+      localStorage_safeRemove('study_hub_sync_pending');
+      console.log('[Sync] Offline progress successfully flushed to server');
     } catch (err) {
-      console.error('Failed to save progress', err);
+      console.warn('[Sync] Flush sync failed, will retry later:', err);
     }
+  }
+
+  function mergeProgress(local, remote) {
+    if (!remote) return local || normalizeProgress({});
+    if (!local) return normalizeProgress(remote);
+
+    const merged = normalizeProgress(remote);
+
+    // 1. Completed lessons union
+    merged.completedLessons = Object.assign({}, remote.completedLessons || {}, local.completedLessons || {});
+
+    // 2. Exam commencement date
+    merged.examCommencementDate = local.examCommencementDate || remote.examCommencementDate || null;
+
+    // 3. Daily study goals (take highest for today)
+    const rGoal = remote.dailyStudyGoals || {};
+    const lGoal = local.dailyStudyGoals || {};
+    const target = lGoal.targetMinutes || rGoal.targetMinutes || 60;
+    let completed = 0;
+    let lastDate = lGoal.lastUpdated || rGoal.lastUpdated || todayStr();
+
+    if (lGoal.lastUpdated === todayStr() && rGoal.lastUpdated === todayStr()) {
+      completed = Math.max(lGoal.completedToday || 0, rGoal.completedToday || 0);
+    } else if (lGoal.lastUpdated === todayStr()) {
+      completed = lGoal.completedToday || 0;
+      lastDate = todayStr();
+    } else if (rGoal.lastUpdated === todayStr()) {
+      completed = rGoal.completedToday || 0;
+      lastDate = todayStr();
+    }
+    merged.dailyStudyGoals = {
+      targetMinutes: target,
+      completedToday: completed,
+      lastUpdated: lastDate
+    };
+
+    // 4. Annotations & textbookAnnotations
+    merged.annotations = mergeAnnotationMaps(remote.annotations, local.annotations);
+    merged.textbookAnnotations = mergeAnnotationMaps(remote.textbookAnnotations, local.textbookAnnotations);
+
+    // 5. Quiz scores (keep highest score)
+    merged.quizScores = Object.assign({}, remote.quizScores || {});
+    if (local.quizScores) {
+      for (const [subj, lessons] of Object.entries(local.quizScores)) {
+        if (!merged.quizScores[subj]) merged.quizScores[subj] = {};
+        for (const [lnum, lscore] of Object.entries(lessons)) {
+          const rscore = merged.quizScores[subj][lnum];
+          if (!rscore || (lscore && lscore.correct > rscore.correct)) {
+            merged.quizScores[subj][lnum] = lscore;
+          }
+        }
+      }
+    }
+
+    // 6. Flashcard mastery
+    merged.flashcardMastery = Object.assign({}, remote.flashcardMastery || {});
+    if (local.flashcardMastery) {
+      for (const [subj, terms] of Object.entries(local.flashcardMastery)) {
+        if (!merged.flashcardMastery[subj]) merged.flashcardMastery[subj] = {};
+        for (const [term, data] of Object.entries(terms)) {
+          const rData = merged.flashcardMastery[subj][term];
+          if (!rData || (data && (!rData.date || data.date >= rData.date))) {
+            merged.flashcardMastery[subj][term] = data;
+          }
+        }
+      }
+    }
+
+    // 7. Weak questions revision queue
+    const weakMap = new Map();
+    (remote.weakQuestions || []).forEach(q => { if (q && q.question) weakMap.set(q.question, q); });
+    (local.weakQuestions || []).forEach(q => { if (q && q.question) weakMap.set(q.question, q); });
+    merged.weakQuestions = Array.from(weakMap.values());
+
+    return merged;
+  }
+
+  function mergeAnnotationMaps(remoteMap, localMap) {
+    const res = Object.assign({}, remoteMap || {});
+    if (!localMap) return res;
+    for (const [subj, lessons] of Object.entries(localMap)) {
+      if (!res[subj]) res[subj] = {};
+      for (const [lnum, arr] of Object.entries(lessons)) {
+        if (!res[subj][lnum]) {
+          res[subj][lnum] = arr;
+        } else if (Array.isArray(arr)) {
+          const seen = new Set((res[subj][lnum] || []).map(a => a.id || `${a.text}_${a.occurrence}`));
+          for (const item of arr) {
+            const key = item.id || `${item.text}_${item.occurrence}`;
+            if (!seen.has(key)) {
+              seen.add(key);
+              res[subj][lnum].push(item);
+            }
+          }
+        }
+      }
+    }
+    return res;
+  }
+
+  // Weak Question Revision Queue Helpers
+  function addWeakQuestion(item) {
+    if (!state.progress) return;
+    if (!state.progress.weakQuestions) state.progress.weakQuestions = [];
+    const idx = state.progress.weakQuestions.findIndex(q => q.question === item.question && q.subjectKey === item.subjectKey);
+    if (idx >= 0) {
+      state.progress.weakQuestions[idx] = item;
+    } else {
+      state.progress.weakQuestions.push(item);
+    }
+    saveProgress();
+    renderRevisionQueueWidget();
+  }
+
+  function removeWeakQuestion(subjectKey, questionText) {
+    if (!state.progress || !state.progress.weakQuestions) return;
+    const initialLen = state.progress.weakQuestions.length;
+    state.progress.weakQuestions = state.progress.weakQuestions.filter(q => 
+      !(q.question === questionText && (!subjectKey || q.subjectKey === subjectKey))
+    );
+    if (state.progress.weakQuestions.length !== initialLen) {
+      saveProgress();
+      renderRevisionQueueWidget();
+    }
+  }
+
+  function getWeakQuestionsCount(subjectKey) {
+    if (!state.progress || !state.progress.weakQuestions) return 0;
+    if (!subjectKey) return state.progress.weakQuestions.length;
+    return state.progress.weakQuestions.filter(q => q.subjectKey === subjectKey).length;
+  }
+
+  // Leitner Spaced Repetition Flashcard Helpers
+  function getTermMastery(subjectKey, term) {
+    if (!state.progress || !state.progress.flashcardMastery || !subjectKey || !term) return null;
+    const subjMap = state.progress.flashcardMastery[subjectKey];
+    return subjMap ? subjMap[term.toLowerCase()] : null;
+  }
+
+  function setTermMastery(subjectKey, term, box) {
+    if (!state.progress) return;
+    if (!state.progress.flashcardMastery) state.progress.flashcardMastery = {};
+    if (!state.progress.flashcardMastery[subjectKey]) state.progress.flashcardMastery[subjectKey] = {};
+    state.progress.flashcardMastery[subjectKey][term.toLowerCase()] = {
+      box: Number(box),
+      date: todayStr()
+    };
+    saveProgress();
   }
 
   // ---------------------------------------------------------------
@@ -604,14 +823,6 @@
     document.querySelectorAll('.theme-btn').forEach((b) => b.classList.toggle('active', b.dataset.themeChoice === saved));
   }
 
-  // Artifacts/sandboxed contexts may not allow localStorage — fail gracefully.
-  function localStorage_safeGet(key) {
-    try { return window.localStorage.getItem(key); } catch (e) { return null; }
-  }
-  function localStorage_safeSet(key, value) {
-    try { window.localStorage.setItem(key, value); } catch (e) { /* no-op */ }
-  }
-
   // ---------------------------------------------------------------
   // 4. Dashboard
   // ---------------------------------------------------------------
@@ -636,7 +847,74 @@
       saveProgress();
     });
 
+    const weakBtn = document.getElementById('btn-practice-weak-areas');
+    if (weakBtn && !weakBtn.dataset.bound) {
+      weakBtn.dataset.bound = 'true';
+      weakBtn.addEventListener('click', startWeakAreasQuiz);
+    }
+
     bindAutoTimerControls();
+  }
+
+  function renderRevisionQueueWidget() {
+    const countEl = document.getElementById('revision-queue-count');
+    const badgeEl = document.getElementById('revision-badge');
+    const btnCountEl = document.getElementById('revision-btn-count');
+    const subEl = document.getElementById('revision-queue-sub');
+    const total = getWeakQuestionsCount();
+
+    if (countEl) countEl.textContent = total;
+    if (badgeEl) badgeEl.textContent = total === 1 ? '1 Question' : `${total} Questions`;
+    if (btnCountEl) btnCountEl.textContent = total;
+    if (subEl) {
+      subEl.textContent = total === 0 
+        ? 'All caught up! No mistakes currently queued.' 
+        : `${total} question${total === 1 ? '' : 's'} flagged for practice from quizzes.`;
+    }
+    const btn = document.getElementById('btn-practice-weak-areas');
+    if (btn) btn.disabled = total === 0;
+  }
+
+  function startWeakAreasQuiz() {
+    const list = state.progress.weakQuestions || [];
+    if (!list.length) {
+      showToast('Revision Queue is empty! Great job.');
+      return;
+    }
+    navigateTo('practice');
+    // Switch to Quiz tab
+    const quizTabBtn = document.querySelector('.practice-tab-btn[data-practice-tab="quiz"]');
+    if (quizTabBtn) quizTabBtn.click();
+
+    // Setup quiz state from weak questions
+    state.quiz.questions = list.map(q => ({
+      question: q.question,
+      options: q.options && q.options.length ? q.options : [
+        { letter: 'A', text: 'Option A' },
+        { letter: 'B', text: 'Option B' },
+        { letter: 'C', text: 'Option C' },
+        { letter: 'D', text: 'Option D' }
+      ],
+      answerLetter: q.answerLetter || q.correct || 'A',
+      explanation: q.explanation || '',
+      subjectKey: q.subjectKey,
+      lessonNumber: q.lessonNumber
+    }));
+    state.quiz.isWeakReview = true;
+    state.quiz.timedMode = false;
+    state.quiz.index = 0;
+    state.quiz.score = 0;
+    state.quiz.review = [];
+
+    document.getElementById('quiz-intro').style.display = 'none';
+    document.getElementById('quiz-results').style.display = 'none';
+    document.getElementById('quiz-active').style.display = 'block';
+
+    const timerBanner = document.getElementById('quiz-timer-banner');
+    if (timerBanner) timerBanner.style.display = 'none';
+
+    renderQuizQuestion();
+    showToast(`Started revision quiz with ${list.length} questions!`);
   }
 
   let autoTimerInterval = null;
@@ -837,6 +1115,7 @@
     }
 
     renderSubjectsGrid();
+    renderRevisionQueueWidget();
   }
 
   function renderSubjectsGrid() {
@@ -1558,6 +1837,23 @@
     renderCurrentFlashcard();
   }
 
+  function getBoxBadgeHtml(box) {
+    if (box === 1) return '<span class="fc-box-pill box-1"><i class="fa-solid fa-rotate-left"></i> Box 1</span>';
+    if (box === 2) return '<span class="fc-box-pill box-2"><i class="fa-solid fa-clock"></i> Box 2</span>';
+    if (box === 3) return '<span class="fc-box-pill box-3"><i class="fa-solid fa-award"></i> Mastered</span>';
+    return '<span class="fc-box-pill unseen">Unreviewed</span>';
+  }
+
+  function getLeitnerRatingRowHtml(subjectKey, term) {
+    return `
+      <div class="fc-leitner-row" onclick="event.stopPropagation();">
+        <button class="fc-leitner-btn box-1" data-box="1" title="Review daily"><i class="fa-solid fa-rotate-left"></i> Hard (Box 1)</button>
+        <button class="fc-leitner-btn box-2" data-box="2" title="Review in 3 days"><i class="fa-solid fa-clock"></i> Good (Box 2)</button>
+        <button class="fc-leitner-btn box-3" data-box="3" title="Mastered"><i class="fa-solid fa-award"></i> Mastered</button>
+      </div>
+    `;
+  }
+
   function renderCurrentFlashcard() {
     const wrap = document.getElementById('flashcard-wrap');
     if (!state.flashcards.length) {
@@ -1565,12 +1861,20 @@
       return;
     }
     const card = state.flashcards[state.flashcardIndex];
+    const subjKey = state.currentSubjectKey;
+    const mastery = getTermMastery(subjKey, card.term);
+    const boxBadge = getBoxBadgeHtml(mastery?.box);
+
     wrap.innerHTML = `
       <div class="flashcard-inner">
         <div class="flashcard" id="flashcard-face" style="min-height:160px; display:flex; flex-direction:column; justify-content:center; position:relative;">
           <span class="fc-face-label" id="flashcard-face-label" style="position:absolute; top:8px; left:12px; font-size:0.65rem; font-weight:700; text-transform:uppercase; color:var(--accent);">Term</span>
+          ${boxBadge}
           <span id="flashcard-text" style="padding:14px 6px; font-size:1.05rem; line-height:1.4;">${escapeHtml(card.term)}</span>
           <span class="fc-hint">Tap to flip</span>
+        </div>
+        <div id="flashcard-leitner-controls" style="display:none;">
+          ${getLeitnerRatingRowHtml(subjKey, card.term)}
         </div>
       </div>
     `;
@@ -1580,6 +1884,17 @@
       document.getElementById('flashcard-text').textContent = flipped ? card.def : card.term;
       const label = document.getElementById('flashcard-face-label');
       if (label) label.textContent = flipped ? 'Definition' : 'Term';
+      const controls = document.getElementById('flashcard-leitner-controls');
+      if (controls) controls.style.display = flipped ? 'block' : 'none';
+    });
+
+    wrap.querySelectorAll('.fc-leitner-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const box = parseInt(btn.dataset.box, 10);
+        setTermMastery(subjKey, card.term, box);
+        renderCurrentFlashcard();
+      });
     });
   }
 
@@ -1815,6 +2130,38 @@
   //      dedicated page with its own subject + lesson selectors.
   // ---------------------------------------------------------------
 
+  function getFilteredPracticeCards() {
+    const all = state.practiceFlashcards || [];
+    const filter = state.practiceFcFilter || 'all';
+    const subj = state.practiceSubjectKey;
+    if (filter === 'all') return all;
+    const targetBox = parseInt(filter, 10);
+    return all.filter(c => {
+      const m = getTermMastery(subj, c.term);
+      return (m?.box === targetBox);
+    });
+  }
+
+  function updatePracticeFcFilterCounts() {
+    const all = state.practiceFlashcards || [];
+    const subj = state.practiceSubjectKey;
+    let b1 = 0, b2 = 0, b3 = 0;
+    all.forEach(c => {
+      const m = getTermMastery(subj, c.term);
+      if (m?.box === 1) b1++;
+      else if (m?.box === 2) b2++;
+      else if (m?.box === 3) b3++;
+    });
+    const elAll = document.getElementById('fc-count-all');
+    const el1 = document.getElementById('fc-count-box1');
+    const el2 = document.getElementById('fc-count-box2');
+    const el3 = document.getElementById('fc-count-box3');
+    if (elAll) elAll.textContent = all.length;
+    if (el1) el1.textContent = b1;
+    if (el2) el2.textContent = b2;
+    if (el3) el3.textContent = b3;
+  }
+
   function bindPractice() {
     document.querySelectorAll('.practice-tab-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -1823,14 +2170,34 @@
       });
     });
 
+    document.querySelectorAll('.fc-filter-pill').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.fc-filter-pill').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.practiceFcFilter = btn.dataset.fcFilter || 'all';
+        state.practiceFlashcardIndex = 0;
+        renderPracticeFlashcard();
+      });
+    });
+
+    document.querySelectorAll('.quiz-mode-pill').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.quiz-mode-pill').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.quiz.mode = btn.dataset.quizMode || 'standard';
+      });
+    });
+
     document.getElementById('practice-flashcard-prev').addEventListener('click', () => {
-      if (!state.practiceFlashcards.length) return;
-      state.practiceFlashcardIndex = (state.practiceFlashcardIndex - 1 + state.practiceFlashcards.length) % state.practiceFlashcards.length;
+      const filtered = getFilteredPracticeCards();
+      if (!filtered.length) return;
+      state.practiceFlashcardIndex = (state.practiceFlashcardIndex - 1 + filtered.length) % filtered.length;
       renderPracticeFlashcard();
     });
     document.getElementById('practice-flashcard-next').addEventListener('click', () => {
-      if (!state.practiceFlashcards.length) return;
-      state.practiceFlashcardIndex = (state.practiceFlashcardIndex + 1) % state.practiceFlashcards.length;
+      const filtered = getFilteredPracticeCards();
+      if (!filtered.length) return;
+      state.practiceFlashcardIndex = (state.practiceFlashcardIndex + 1) % filtered.length;
       renderPracticeFlashcard();
     });
 
@@ -1909,20 +2276,41 @@
   function renderPracticeFlashcard() {
     const wrap = document.getElementById('practice-flashcard-wrap');
     const nav = document.getElementById('practice-flashcard-nav');
+    updatePracticeFcFilterCounts();
 
-    if (!state.practiceFlashcards.length) {
-      wrap.innerHTML = '<p class="muted">No key terms detected for this lesson. Bold terms (<code>**term**</code>) in the notes become flashcards here.</p>';
+    const filtered = getFilteredPracticeCards();
+
+    if (!filtered.length) {
+      if (!state.practiceFlashcards.length) {
+        wrap.innerHTML = '<p class="muted">No key terms detected for this lesson. Bold terms (<code>**term**</code>) in the notes become flashcards here.</p>';
+      } else {
+        wrap.innerHTML = '<p class="muted" style="text-align:center; padding:30px 10px;">No cards in this box yet. Flip cards and rate them to organize your spaced repetition!</p>';
+      }
       nav.style.display = 'none';
       return;
     }
 
+    if (state.practiceFlashcardIndex >= filtered.length) {
+      state.practiceFlashcardIndex = 0;
+    }
+
     nav.style.display = 'flex';
-    const card = state.practiceFlashcards[state.practiceFlashcardIndex];
+    const card = filtered[state.practiceFlashcardIndex];
+    const subjKey = state.practiceSubjectKey;
+    const mastery = getTermMastery(subjKey, card.term);
+    const boxBadge = getBoxBadgeHtml(mastery?.box);
+
     wrap.innerHTML = `
-      <div class="practice-flashcard" id="practice-flashcard-face">
-        <span class="fc-face-label" id="practice-flashcard-face-label">Term</span>
-        <span id="practice-flashcard-text">${escapeHtml(card.term)}</span>
-        <span class="fc-hint">Tap to flip</span>
+      <div style="width:100%;">
+        <div class="practice-flashcard" id="practice-flashcard-face">
+          <span class="fc-face-label" id="practice-flashcard-face-label">Term</span>
+          ${boxBadge}
+          <span id="practice-flashcard-text">${escapeHtml(card.term)}</span>
+          <span class="fc-hint">Tap to flip</span>
+        </div>
+        <div id="practice-flashcard-leitner-controls" style="display:none;">
+          ${getLeitnerRatingRowHtml(subjKey, card.term)}
+        </div>
       </div>
     `;
     let flipped = false;
@@ -1930,9 +2318,20 @@
       flipped = !flipped;
       document.getElementById('practice-flashcard-text').textContent = flipped ? card.def : card.term;
       document.getElementById('practice-flashcard-face-label').textContent = flipped ? 'Definition' : 'Term';
+      const controls = document.getElementById('practice-flashcard-leitner-controls');
+      if (controls) controls.style.display = flipped ? 'block' : 'none';
     });
 
-    document.getElementById('practice-flashcard-counter').textContent = `${state.practiceFlashcardIndex + 1} / ${state.practiceFlashcards.length}`;
+    wrap.querySelectorAll('.fc-leitner-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const box = parseInt(btn.dataset.box, 10);
+        setTermMastery(subjKey, card.term, box);
+        renderPracticeFlashcard();
+      });
+    });
+
+    document.getElementById('practice-flashcard-counter').textContent = `${state.practiceFlashcardIndex + 1} / ${filtered.length}`;
   }
 
   // Shared term extraction, used by both the reader sidebar and the practice page.
@@ -2010,16 +2409,53 @@
   }
 
   async function startQuiz() {
+    if (state.quiz.timerInterval) {
+      clearInterval(state.quiz.timerInterval);
+      state.quiz.timerInterval = null;
+    }
+
     const subjectKey = state.practiceSubjectKey;
     const lesson = state.practiceLesson;
     if (!subjectKey || !lesson || !lesson.hasMCQ) return;
 
-    const mcqFilename = lesson.noteFile.replace(/_Notes\.md$/i, '_MCQ.md').replace(/Notes\.md$/i, 'MCQ.md');
+    state.quiz.isWeakReview = false;
+    state.quiz.startTime = Date.now();
 
     document.getElementById('quiz-intro').style.display = 'none';
     document.getElementById('quiz-results').style.display = 'none';
     document.getElementById('quiz-active').style.display = 'block';
     document.getElementById('quiz-question-wrap').innerHTML = '<p class="muted small">Loading questions…</p>';
+
+    // Timed mode check
+    const mode = state.quiz.mode || 'standard';
+    const timerBanner = document.getElementById('quiz-timer-banner');
+    const countdownEl = document.getElementById('quiz-timer-countdown');
+    const modeLabel = document.getElementById('quiz-timer-mode-label');
+
+    if (mode.startsWith('timed-')) {
+      state.quiz.timedMode = true;
+      const mins = parseInt(mode.replace('timed-', ''), 10) || 15;
+      state.quiz.timeLimitSeconds = mins * 60;
+      state.quiz.timeRemainingSeconds = state.quiz.timeLimitSeconds;
+      if (timerBanner) timerBanner.style.display = 'flex';
+      if (modeLabel) modeLabel.textContent = `${mins}m Timed Exam`;
+      if (countdownEl) countdownEl.textContent = formatTimerDigits(state.quiz.timeRemainingSeconds);
+
+      state.quiz.timerInterval = setInterval(() => {
+        if (state.quiz.timeRemainingSeconds > 0) {
+          state.quiz.timeRemainingSeconds--;
+          if (countdownEl) countdownEl.textContent = formatTimerDigits(state.quiz.timeRemainingSeconds);
+        } else {
+          clearInterval(state.quiz.timerInterval);
+          state.quiz.timerInterval = null;
+          showToast('⏰ Time is up! Submitting exam.');
+          finishQuiz();
+        }
+      }, 1000);
+    } else {
+      state.quiz.timedMode = false;
+      if (timerBanner) timerBanner.style.display = 'none';
+    }
 
     try {
       const raw = await getLessonContent('mcq', subjectKey, lesson, { cacheFirst: true });
@@ -2110,9 +2546,13 @@
 
     state.quiz.review.push({
       question: question.question,
+      options: question.options,
       picked: pickedLetter,
       correct: question.answerLetter,
-      isRight
+      explanation: question.explanation,
+      isRight,
+      subjectKey: question.subjectKey || state.practiceSubjectKey,
+      lessonNumber: question.lessonNumber || state.practiceLesson?.number
     });
 
     document.querySelectorAll('.quiz-option-btn').forEach((btn) => {
@@ -2142,31 +2582,86 @@
   }
 
   function finishQuiz() {
+    if (state.quiz.timerInterval) {
+      clearInterval(state.quiz.timerInterval);
+      state.quiz.timerInterval = null;
+    }
+
+    const timerBanner = document.getElementById('quiz-timer-banner');
+    if (timerBanner) timerBanner.style.display = 'none';
+
     document.getElementById('quiz-active').style.display = 'none';
     document.getElementById('quiz-results').style.display = 'block';
 
     const total = state.quiz.questions.length;
     const score = state.quiz.score;
-    const pct = Math.round((score / total) * 100);
+    const pct = total ? Math.round((score / total) * 100) : 0;
+    const marksLost = total - score;
 
     document.getElementById('quiz-score-headline').textContent = `You scored ${score} / ${total} (${pct}%)`;
+
+    // Timed metrics display
+    const metricsEl = document.getElementById('quiz-timed-metrics');
+    if (metricsEl) {
+      const elapsedSec = Math.max(1, Math.round((Date.now() - (state.quiz.startTime || Date.now())) / 1000));
+      const mins = Math.floor(elapsedSec / 60);
+      const secs = elapsedSec % 60;
+      const timeStr = `${mins}m ${secs}s`;
+
+      metricsEl.style.display = 'flex';
+      metricsEl.innerHTML = `
+        <div class="quiz-metric-item">
+          <div class="quiz-metric-val" style="color:var(--accent);">${pct}%</div>
+          <div class="quiz-metric-label">Accuracy</div>
+        </div>
+        <div class="quiz-metric-item">
+          <div class="quiz-metric-val" style="color:#ef4444;">${marksLost}</div>
+          <div class="quiz-metric-label">Marks Lost</div>
+        </div>
+        <div class="quiz-metric-item">
+          <div class="quiz-metric-val">${timeStr}</div>
+          <div class="quiz-metric-label">Time Elapsed</div>
+        </div>
+      `;
+    }
 
     document.getElementById('quiz-review-list').innerHTML = state.quiz.review.map((r, i) => `
       <div class="quiz-review-item ${r.isRight ? 'right' : 'wrong'}">
         <div class="qri-status">${r.isRight ? 'Correct' : 'Incorrect'}</div>
         <div class="qri-q">Q${i + 1}. ${escapeHtml(r.question)}</div>
-        <div class="muted small">Your answer: ${escapeHtml(r.picked)} ${r.isRight ? '' : `&middot; Correct answer: ${escapeHtml(r.correct)}`}</div>
+        <div class="muted small">Your answer: ${escapeHtml(r.picked || 'None')} ${r.isRight ? '' : `&middot; Correct answer: ${escapeHtml(r.correct)}`}</div>
       </div>
     `).join('');
 
-    // Persist best score for this lesson.
-    const subjectKey = state.practiceSubjectKey;
-    const lessonNum = state.practiceLesson.number;
-    if (!state.progress.quizScores[subjectKey]) state.progress.quizScores[subjectKey] = {};
-    const existing = state.progress.quizScores[subjectKey][lessonNum];
-    if (!existing || score > existing.correct) {
-      state.progress.quizScores[subjectKey][lessonNum] = { correct: score, total, date: todayStr() };
-      saveProgress();
+    // Update Weak Question Queue
+    state.quiz.review.forEach(r => {
+      const subj = r.subjectKey || state.practiceSubjectKey;
+      if (!r.isRight) {
+        addWeakQuestion({
+          subjectKey: subj,
+          lessonNumber: r.lessonNumber || state.practiceLesson?.number,
+          question: r.question,
+          options: r.options || [],
+          answerLetter: r.correct,
+          explanation: r.explanation || '',
+          picked: r.picked,
+          date: todayStr()
+        });
+      } else if (state.quiz.isWeakReview) {
+        removeWeakQuestion(subj, r.question);
+      }
+    });
+
+    // Only record best lesson score if it was a normal chapter quiz (not a weak review drill)
+    if (!state.quiz.isWeakReview && state.practiceSubjectKey && state.practiceLesson) {
+      const subjectKey = state.practiceSubjectKey;
+      const lessonNum = state.practiceLesson.number;
+      if (!state.progress.quizScores[subjectKey]) state.progress.quizScores[subjectKey] = {};
+      const existing = state.progress.quizScores[subjectKey][lessonNum];
+      if (!existing || score > existing.correct) {
+        state.progress.quizScores[subjectKey][lessonNum] = { correct: score, total, date: todayStr() };
+        saveProgress();
+      }
     }
   }
 

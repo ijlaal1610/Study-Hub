@@ -2780,4 +2780,168 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
   margin-top: 2px;
 }
 
+/* ===============================================================
+   Spaced Repetition (Leitner Box), Revision Queue & Timed Mock Exam
+   =============================================================== */
+
+/* ---- Leitner Filter Pills ---- */
+.fc-filter-pill {
+  padding: 5px 12px;
+  font-size: 0.78rem;
+  font-weight: 500;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--ink);
+  cursor: pointer;
+  transition: all 0.15s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.fc-filter-pill:hover {
+  background: var(--bg-elevated);
+  border-color: var(--ink-faint);
+}
+.fc-filter-pill.active {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+.fc-filter-pill.active i {
+  color: #fff !important;
+}
+
+/* ---- Leitner Rating Buttons on Flashcards ---- */
+.fc-leitner-row {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+.fc-leitner-btn {
+  padding: 6px 12px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--ink);
+  cursor: pointer;
+  transition: all 0.15s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.fc-leitner-btn:hover {
+  transform: translateY(-1px);
+}
+.fc-leitner-btn.box-1 {
+  border-color: rgba(239, 68, 68, 0.4);
+  color: #dc2626;
+  background: rgba(239, 68, 68, 0.05);
+}
+.fc-leitner-btn.box-1:hover {
+  background: rgba(239, 68, 68, 0.15);
+}
+.fc-leitner-btn.box-2 {
+  border-color: rgba(245, 158, 11, 0.4);
+  color: #d97706;
+  background: rgba(245, 158, 11, 0.05);
+}
+.fc-leitner-btn.box-2:hover {
+  background: rgba(245, 158, 11, 0.15);
+}
+.fc-leitner-btn.box-3 {
+  border-color: rgba(34, 197, 94, 0.4);
+  color: #16a34a;
+  background: rgba(34, 197, 94, 0.05);
+}
+.fc-leitner-btn.box-3:hover {
+  background: rgba(34, 197, 94, 0.15);
+}
+
+.fc-box-pill {
+  position: absolute;
+  top: 10px;
+  right: 14px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  padding: 2px 8px;
+  border-radius: 10px;
+}
+.fc-box-pill.box-1 {
+  background: rgba(239, 68, 68, 0.12);
+  color: #dc2626;
+  border: 1px solid rgba(239, 68, 68, 0.3);
+}
+.fc-box-pill.box-2 {
+  background: rgba(245, 158, 11, 0.12);
+  color: #d97706;
+  border: 1px solid rgba(245, 158, 11, 0.3);
+}
+.fc-box-pill.box-3 {
+  background: rgba(34, 197, 94, 0.12);
+  color: #16a34a;
+  border: 1px solid rgba(34, 197, 94, 0.3);
+}
+.fc-box-pill.unseen {
+  background: var(--bg-card);
+  color: var(--ink-faint);
+  border: 1px solid var(--border);
+}
+
+/* ---- Quiz Mode Selector Pills ---- */
+.quiz-mode-pill {
+  padding: 6px 14px;
+  font-size: 0.8rem;
+  font-weight: 500;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--ink);
+  cursor: pointer;
+  transition: all 0.15s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.quiz-mode-pill:hover {
+  background: var(--bg-elevated);
+  border-color: var(--ink-faint);
+}
+.quiz-mode-pill.active {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+
+/* ---- Quiz Timed Metrics Card ---- */
+.quiz-metric-item {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 10px 16px;
+  text-align: center;
+  min-width: 110px;
+  flex: 1;
+}
+.quiz-metric-val {
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.quiz-metric-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+  margin-top: 2px;
+}
+
+
 
