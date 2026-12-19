@@ -3062,12 +3062,30 @@
       });
     }
 
-    const isBook1 = lessonNumber <= 17;
-    const pdfFilename = isBook1 ? 'Economics_Book_1_Official.pdf' : 'Economics_Book_2_Official.pdf';
+    let pdfFilename = 'Economics_Book_1_Official.pdf';
+    let bookTitle = 'Official NIOS Textbook';
+    if (subjectKey === 'Accountancy_Class12') {
+      if (lessonNumber <= 13) {
+        pdfFilename = 'Accountancy_Book_1_Official.pdf';
+        bookTitle = 'Official NIOS Accountancy Book 1 (Module 1, Lessons 1 to 13)';
+      } else if (lessonNumber <= 25) {
+        pdfFilename = 'Accountancy_Book_2_Official.pdf';
+        bookTitle = 'Official NIOS Accountancy Book 2 (Modules 2 – 3, Lessons 14 to 25)';
+      } else {
+        pdfFilename = 'Accountancy_Book_3_Official.pdf';
+        bookTitle = 'Official NIOS Accountancy Book 3 (Modules 4 – 6, Lessons 26 to 38)';
+      }
+    } else if (subjectKey === 'Business_Studies_Class12') {
+      pdfFilename = 'chapter_wise_notes.pdf';
+      bookTitle = 'Official Business Studies Compiled Notes & Reference';
+    } else {
+      const isBook1 = lessonNumber <= 17;
+      pdfFilename = isBook1 ? 'Economics_Book_1_Official.pdf' : 'Economics_Book_2_Official.pdf';
+      bookTitle = isBook1
+        ? 'Official NIOS Economics Book 1 (Modules I – IV, Lessons 1 to 17)'
+        : 'Official NIOS Economics Book 2 (Modules V – IX, Lessons 18 to 29)';
+    }
     const pdfUrl = `/api/materials/view/${encodeURIComponent(subjectKey)}/${encodeURIComponent(pdfFilename)}`;
-    const bookTitle = isBook1 
-      ? 'Official NIOS Economics Book 1 (Modules I – IV, Lessons 1 to 17)'
-      : 'Official NIOS Economics Book 2 (Modules V – IX, Lessons 18 to 29)';
 
     const pdfTitle = document.getElementById('textbook-pdf-title');
     if (pdfTitle) pdfTitle.textContent = bookTitle;
