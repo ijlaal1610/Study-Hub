@@ -3638,7 +3638,7 @@
     btn.dataset.bound = 'true';
     btn.addEventListener('click', () => {
       const current = getAdminApiKey();
-      const entered = prompt('Enter Admin API Key (default: ***REDACTED***):', current);
+      const entered = prompt('Enter Admin API Key:', current);
       if (entered !== null) {
         localStorage.setItem('study_hub_admin_key', entered.trim());
         alert('Admin API key saved.');
