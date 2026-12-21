@@ -3710,6 +3710,30 @@
   }
 
   function initManageAdminKeyBtn() {
+    const savePassBtn = document.getElementById('btn-save-admin-passkey');
+    if (savePassBtn && !savePassBtn.dataset.bound) {
+      savePassBtn.dataset.bound = 'true';
+      savePassBtn.addEventListener('click', async () => {
+        const inp = document.getElementById('new-admin-passkey-input');
+        const st = document.getElementById('admin-passkey-status');
+        const newKey = (inp ? inp.value : '').trim();
+        if (newKey.length < 4) {
+          if (st) { st.style.display = 'block'; st.style.color = '#dc2626'; st.textContent = 'Password must be at least 4 characters.'; }
+          return;
+        }
+        savePassBtn.disabled = true;
+        try {
+          await apiPost('/api/admin/change-passkey', { newKey });
+          if (inp) inp.value = '';
+          if (st) { st.style.display = 'block'; st.style.color = '#16a34a'; st.textContent = 'Admin password updated successfully!'; }
+          showToast('Admin password updated!');
+        } catch (err) {
+          if (st) { st.style.display = 'block'; st.style.color = '#dc2626'; st.textContent = err.message; }
+        } finally {
+          savePassBtn.disabled = false;
+        }
+      });
+    }
     const btn = document.getElementById('btn-manage-admin-key');
     if (!btn || btn.dataset.bound) return;
     btn.dataset.bound = 'true';

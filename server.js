@@ -66,9 +66,9 @@ const upload = multer({
   limits: { fileSize: 50 * 1024 * 1024 } // 50 MB
 });
 
-const ADMIN_API_KEY = process.env.ADMIN_API_KEY || '';
+let ADMIN_API_KEY = process.env.ADMIN_API_KEY || '';
 const ADMIN_USER = process.env.ADMIN_USER || '';
-const ADMIN_PASS = process.env.ADMIN_PASS || '';
+let ADMIN_PASS = process.env.ADMIN_PASS || '';
 if (!ADMIN_API_KEY && !(ADMIN_USER && ADMIN_PASS)) {
   console.warn('[security] WARNING: ADMIN_API_KEY / ADMIN_PASS not set in .env; admin routes will reject all requests.');
 }
@@ -445,6 +445,41 @@ app.post('/api/admin/logout', (req, res) => {
 app.use('/api/admin', adminAuth);
 
 // GET /api/admin/subjects — full list with lesson count
+app.post('/api/admin/change-passkey', adminAuth, (req, res) => {
+  const newKey = String((req.body && req.body.newKey) || '').trim();
+  if (newKey.length < 4) {
+    return res.status(400).json({ error: 'Password must be at least 4 characters.' });
+  }
+  ADMIN_API_KEY = newKey;
+  ADMIN_PASS = newKey;
+  process.env.ADMIN_API_KEY = newKey;
+  process.env.ADMIN_PASS = newKey;
+
+  try {
+    const envFile = path.join(__dirname, '.env');
+    const envMap = {};
+    if (fs.existsSync(envFile)) {
+      fs.readFileSync(envFile, 'utf8').split('\n').forEach(line => {
+        const s = line.trim();
+        if (s && !s.startsWith('#') && s.includes('=')) {
+          const idx = s.indexOf('=');
+          envMap[s.slice(0, idx).trim()] = s.slice(idx + 1).trim();
+        }
+      });
+    }
+    envMap.ADMIN_API_KEY = newKey;
+    envMap.ADMIN_PASS = newKey;
+    const out = Object.entries(envMap).map(([k, v]) => `${k}=${v}`).join('\n') + '\n';
+    fs.writeFileSync(envFile, out, { mode: 0o600 });
+  } catch (err) {
+    return res.status(500).json({ error: 'Failed to save .env: ' + err.message });
+  }
+
+  const cookieVal = encodeURIComponent(makeAdminCookieValue());
+  res.setHeader('Set-Cookie', `${COOKIE_NAME}=${cookieVal}; HttpOnly; SameSite=Lax; Path=/; Max-Age=2592000`);
+  res.json({ success: true });
+});
+
 app.get('/api/admin/subjects', (req, res) => {
   res.json(subjectsFromDb());
 });

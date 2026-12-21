@@ -755,6 +755,15 @@
             <p class="muted small" style="margin:0;">Transforms raw textbook PDF text into rich Markdown notes, bold flashcards, 8-10 Q&amp;As, and 10 MCQs in under 30 seconds.</p>
           </div>
         </div>
+        <div class="card" style="margin-top:16px; border:1px solid var(--border); padding:16px;">
+          <h4 style="margin-bottom:6px;"><i class="fa-solid fa-shield-halved" style="color:var(--accent);"></i> Admin Password</h4>
+          <p class="muted small" style="margin-bottom:10px;">Change the password used to unlock Manage &amp; AI Settings.</p>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <input type="password" id="new-admin-passkey-input" placeholder="New password (min 4 chars)" style="flex:1; min-width:180px; padding:8px 10px; border:1px solid var(--border); border-radius:6px; background:var(--bg); color:var(--ink);">
+            <button type="button" id="btn-save-admin-passkey" class="btn btn-primary small-btn" style="background:var(--accent); color:#fff; border:none; padding:8px 14px; border-radius:6px; cursor:pointer; font-weight:600;">Update Password</button>
+          </div>
+          <p id="admin-passkey-status" class="small" style="margin-top:8px; display:none;"></p>
+        </div>
       </div>
     </div>
   </section>
