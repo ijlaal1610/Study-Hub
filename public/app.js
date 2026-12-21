@@ -307,7 +307,7 @@
 
   async function getLessonContent(type, subjectKey, lesson, options = {}) {
     const { cacheFirst = false, cacheIfFetched = true } = options;
-    const filename = type === 'notes'
+    const filename = (type === 'notes' || type === 'notes-old')
       ? lesson.noteFile
       : lesson.noteFile.replace(/_Notes\.md$/i, `_${type.toUpperCase()}.md`).replace(/Notes\.md$/i, `${type.toUpperCase()}.md`);
 
@@ -464,6 +464,7 @@
     currentSubjectKey: null,
     currentLesson: null,     // lesson object {number, name, noteFile, hasQA}
     currentNotesRaw: '',     // raw markdown for current lesson (for highlight matching)
+    notesVersion: localStorage_safeGet('study_hub_notes_version') || 'new',
     flashcards: [],
     flashcardIndex: 0,
 
@@ -1204,6 +1205,19 @@
     if (downloadBtn) {
       downloadBtn.addEventListener('click', downloadCurrentLesson);
     }
+    document.querySelectorAll('.notes-ver-btn').forEach((btn) => {
+      if (btn.dataset.bound) return;
+      btn.dataset.bound = 'true';
+      btn.addEventListener('click', () => {
+        const ver = btn.dataset.notesVer === 'old' ? 'old' : 'new';
+        if (state.notesVersion === ver) return;
+        state.notesVersion = ver;
+        localStorage_safeSet('study_hub_notes_version', ver);
+        if (state.currentSubjectKey && state.currentLesson) {
+          loadLesson(state.currentSubjectKey, state.currentLesson.number);
+        }
+      });
+    });
     const tbBtn = document.getElementById('reader-open-textbook-btn');
     if (tbBtn) {
       tbBtn.addEventListener('click', () => {
@@ -1226,7 +1240,22 @@
     state.currentSubjectKey = subjectKey;
     state.currentLesson = lesson;
 
-    document.getElementById('reader-lesson-title').textContent = `Lesson ${lesson.number}: ${lesson.name}`;
+    const hasOld = !!lesson.hasOldNotes;
+    const effectiveVer = (state.notesVersion === 'old' && hasOld) ? 'old' : 'new';
+    const verSwitch = document.getElementById('notes-version-switch');
+    if (verSwitch) {
+      verSwitch.style.display = hasOld ? 'inline-flex' : 'none';
+      verSwitch.querySelectorAll('.notes-ver-btn').forEach((b) => {
+        b.classList.toggle('active', b.dataset.notesVer === effectiveVer);
+      });
+    }
+
+    const titleEl = document.getElementById('reader-lesson-title');
+    if (effectiveVer === 'old') {
+      titleEl.innerHTML = `Lesson ${lesson.number}: ${escapeHtml(lesson.name)} <span class="notes-old-badge">OLD NOTES</span>`;
+    } else {
+      titleEl.textContent = `Lesson ${lesson.number}: ${lesson.name}`;
+    }
     document.getElementById('reader-subject-select').value = subjectKey;
     const lessonSelect = document.getElementById('reader-lesson-select');
     if (lessonSelect.value !== String(lessonNumber)) lessonSelect.value = lessonNumber;
@@ -1235,7 +1264,8 @@
     viewer.innerHTML = '<p class="muted">Loading notes…</p>';
 
     try {
-      const raw = await getLessonContent('notes', subjectKey, lesson, { cacheFirst: true });
+      const contentType = effectiveVer === 'old' ? 'notes-old' : 'notes';
+      const raw = await getLessonContent(contentType, subjectKey, lesson, { cacheFirst: true });
       state.currentNotesRaw = raw;
       renderNotes(raw);
       renderToc();

@@ -2945,3 +2945,45 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 
 
 
+
+/* ---- Notes Version Switcher (New vs Old) ---- */
+.notes-version-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 2px;
+}
+.notes-ver-btn {
+  border: none;
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 0.76rem;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.notes-ver-btn:hover {
+  color: var(--ink);
+}
+.notes-ver-btn.active {
+  background: var(--accent);
+  color: #fff;
+}
+.notes-old-badge {
+  display: inline-block;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  padding: 2px 7px;
+  border-radius: 10px;
+  background: rgba(245, 158, 11, 0.15);
+  color: #d97706;
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  margin-left: 8px;
+  vertical-align: middle;
+}

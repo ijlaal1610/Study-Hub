@@ -117,7 +117,7 @@ CREATE TABLE IF NOT EXISTS lessons (
 CREATE TABLE IF NOT EXISTS lesson_content (
   id         INTEGER PRIMARY KEY AUTOINCREMENT,
   lesson_id  INTEGER NOT NULL REFERENCES lessons(id) ON DELETE CASCADE,
-  type       TEXT NOT NULL CHECK(type IN ('notes','qa','mcq','textbook')),
+  type       TEXT NOT NULL CHECK(type IN ('notes','notes_old','qa','mcq','textbook')),
   content    TEXT NOT NULL DEFAULT '',
   updated_at TEXT DEFAULT (datetime('now')),
   UNIQUE(lesson_id, type)
@@ -200,7 +200,8 @@ function subjectsFromDb() {
   const rows = db.prepare(`
     SELECT s.id, s.name, s.key,
            l.id AS lesson_id, l.number, l.name AS lesson_name,
-           l.has_qa, l.has_mcq
+           l.has_qa, l.has_mcq,
+           EXISTS(SELECT 1 FROM lesson_content lc WHERE lc.lesson_id = l.id AND lc.type = 'notes_old') AS has_old_notes
     FROM subjects s
     LEFT JOIN lessons l ON l.subject_id = s.id
     ORDER BY s.id, l.number
@@ -208,7 +209,7 @@ function subjectsFromDb() {
   if (!rows.length) return [];
   const subjects = {};
   for (const row of rows) {
-    const { id: sid, name: sname, key: skey, lesson_id: lid, number: lnum, lesson_name: lname, has_qa: hasQA, has_mcq: hasMCQ } = row;
+    const { id: sid, name: sname, key: skey, lesson_id: lid, number: lnum, lesson_name: lname, has_qa: hasQA, has_mcq: hasMCQ, has_old_notes: hasOldNotes } = row;
     if (!subjects[sid]) subjects[sid] = { id: sid, name: sname, key: skey, lessons: [] };
     if (lid !== null) {
       subjects[sid].lessons.push({
@@ -216,6 +217,7 @@ function subjectsFromDb() {
         number: lnum,
         name: lname,
         noteFile: `Lesson_${String(lnum).padStart(2, '0')}_Notes.md`,
+        hasOldNotes: !!hasOldNotes,
         hasQA: !!hasQA,
         hasMCQ: !!hasMCQ,
         hasTextbook: true,
@@ -311,7 +313,8 @@ function contentRoute(type) {
   };
 }
 
-app.get('/api/notes/:subjectKey/:filename',    contentRoute('notes'));
+app.get('/api/notes/:subjectKey/:filename',     contentRoute('notes'));
+app.get('/api/notes-old/:subjectKey/:filename', contentRoute('notes_old'));
 app.get('/api/qa/:subjectKey/:filename',       contentRoute('qa'));
 app.get('/api/mcq/:subjectKey/:filename',      contentRoute('mcq'));
 app.get('/api/textbook/:subjectKey/:filename', contentRoute('textbook'));
