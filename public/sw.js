@@ -1,4 +1,4 @@
-const STATIC_CACHE = 'study-hub-static-v13';
+const STATIC_CACHE = 'study-hub-static-v14';
 const OFFLINE_STORAGE_CACHE = 'study-hub-offline-v1';
 const RUNTIME_API_CACHE = 'study-hub-runtime-v2';
 
@@ -22,8 +22,13 @@ const STATIC_ASSETS = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(STATIC_CACHE).then((cache) => {
-      return cache.addAll(STATIC_ASSETS);
+    caches.open(STATIC_CACHE).then(async (cache) => {
+      for (const url of STATIC_ASSETS) {
+        try {
+          const resp = await fetch(url, { credentials: 'include' });
+          if (resp && resp.ok) await cache.put(url, resp);
+        } catch (_) {}
+      }
     })
   );
   self.skipWaiting();
