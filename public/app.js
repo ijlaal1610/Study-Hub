@@ -15,7 +15,7 @@
   const API_BASE = window.location.protocol === 'file:' ? 'http://localhost:7000' : '';
 
   function getAdminApiKey() {
-    return localStorage.getItem('study_hub_admin_key') || '***REDACTED***';
+    return localStorage.getItem('study_hub_admin_key') || '';
   }
 
   function getAdminHeaders() {
@@ -27,12 +27,12 @@
 
   async function apiGet(path) {
     const headers = {};
-    if (path.startsWith('/api/admin')) {
+    if (path.startsWith('/api/admin') || path.startsWith('/api/ai/config') || path.startsWith('/api/ai/test')) {
       headers['x-api-key'] = getAdminApiKey();
     }
     let res = await fetch(API_BASE + path, { headers });
-    if (res.status === 401 && path.startsWith('/api/admin')) {
-      const entered = prompt('Admin authorization required. Please enter your Admin API key (default: ***REDACTED***):', getAdminApiKey());
+    if (res.status === 401 && (path.startsWith('/api/admin') || path.startsWith('/api/ai/config') || path.startsWith('/api/ai/test'))) {
+      const entered = prompt('Admin authorization required. Please enter your Admin API key:', getAdminApiKey());
       if (entered) {
         localStorage.setItem('study_hub_admin_key', entered.trim());
         headers['x-api-key'] = entered.trim();
@@ -46,7 +46,7 @@
 
   async function apiPost(path, body) {
     const headers = { 'Content-Type': 'application/json' };
-    if (path.startsWith('/api/admin') || path.startsWith('/api/ai/config') || path.startsWith('/api/ai/generate-chapter')) {
+    if (path.startsWith('/api/admin') || path.startsWith('/api/ai/config') || path.startsWith('/api/ai/test') || path.startsWith('/api/ai/generate-chapter')) {
       headers['x-api-key'] = getAdminApiKey();
     }
     let res = await fetch(API_BASE + path, {
@@ -54,8 +54,8 @@
       headers,
       body: JSON.stringify(body)
     });
-    if (res.status === 401 && (path.startsWith('/api/admin') || path.startsWith('/api/ai/config') || path.startsWith('/api/ai/generate-chapter'))) {
-      const entered = prompt('Admin authorization required. Please enter your Admin API key (default: ***REDACTED***):', getAdminApiKey());
+    if (res.status === 401 && (path.startsWith('/api/admin') || path.startsWith('/api/ai/config') || path.startsWith('/api/ai/test') || path.startsWith('/api/ai/generate-chapter'))) {
+      const entered = prompt('Admin authorization required. Please enter your Admin API key:', getAdminApiKey());
       if (entered) {
         localStorage.setItem('study_hub_admin_key', entered.trim());
         headers['x-api-key'] = entered.trim();
@@ -558,6 +558,8 @@
     populateReaderSelectors();
     populatePracticeSelectors();
     applySavedTheme();
+    const srvUrlEl = document.getElementById('app-server-url');
+    if (srvUrlEl) srvUrlEl.textContent = window.location.origin;
     updateDownloadButtonState();
   }
 
@@ -1289,7 +1291,7 @@
   function renderNotes(rawMarkdown) {
     const viewer = document.getElementById('notes-viewer');
     const withMath = parseMathExpressions(rawMarkdown);
-    const html = window.marked ? window.marked.parse(withMath) : withMath;
+    const html = window.marked ? (window.DOMPurify ? window.DOMPurify.sanitize(window.marked.parse(withMath)) : window.marked.parse(withMath)) : withMath;
     viewer.innerHTML = html;
     // Tag Why? and Mnemonic:/Remember: callout boxes (from study-notes convention)
     viewer.querySelectorAll('p').forEach((p) => {
@@ -1583,7 +1585,7 @@
         }
         const data = await res.json();
         const withMath = parseMathExpressions(data.result || '');
-        popoverBody.innerHTML = window.marked ? window.marked.parse(withMath) : escapeHtml(data.result);
+        popoverBody.innerHTML = window.marked ? (window.DOMPurify ? window.DOMPurify.sanitize(window.marked.parse(withMath)) : window.marked.parse(withMath)) : escapeHtml(data.result);
       } catch (err) {
         popoverBody.innerHTML = `<p class="muted small" style="color:var(--danger, #ef4444);"><i class="fa-solid fa-triangle-exclamation"></i> AI Tutor unavailable (${escapeHtml(err.message)}). Please check internet connection.</p>`;
       }
@@ -1751,7 +1753,7 @@
       const articleEl = document.getElementById('textbook-article');
       if (articleEl) {
         const withMath = parseMathExpressions(currentTextbookRaw);
-        articleEl.innerHTML = window.marked ? window.marked.parse(withMath) : withMath;
+        articleEl.innerHTML = window.marked ? (window.DOMPurify ? window.DOMPurify.sanitize(window.marked.parse(withMath)) : window.marked.parse(withMath)) : withMath;
         applySavedTextbookHighlightsToDom();
       }
     }
@@ -2031,7 +2033,7 @@
         revealBtn.style.display = 'none';
 
         const withMath = parseMathExpressions(pair.answer);
-        const html = window.marked ? window.marked.parse(withMath) : escapeHtml(pair.answer).replace(/\n/g, '<br>');
+        const html = window.marked ? (window.DOMPurify ? window.DOMPurify.sanitize(window.marked.parse(withMath)) : window.marked.parse(withMath)) : escapeHtml(pair.answer).replace(/\n/g, '<br>');
         modelDisplay.innerHTML = html;
         compareBlock.style.display = 'grid';
       }
@@ -2883,7 +2885,7 @@
       currentTextbookRaw = md;
 
       const withMath = parseMathExpressions(md);
-      const html = window.marked ? window.marked.parse(withMath) : withMath;
+      const html = window.marked ? (window.DOMPurify ? window.DOMPurify.sanitize(window.marked.parse(withMath)) : window.marked.parse(withMath)) : withMath;
       articleEl.innerHTML = html;
 
       buildTextbookOutline(articleEl, tocEl);
@@ -4258,7 +4260,7 @@
         const headers = { 'x-api-key': getAdminApiKey() };
         let res = await fetch(API_BASE + '/api/admin/upload-pdf', { method: 'POST', headers, body: formData });
         if (res.status === 401) {
-          const entered = prompt('Admin authorization required. Please enter your Admin API key (default: ***REDACTED***):', getAdminApiKey());
+          const entered = prompt('Admin authorization required. Please enter your Admin API key:', getAdminApiKey());
           if (entered) {
             localStorage.setItem('study_hub_admin_key', entered.trim());
             headers['x-api-key'] = entered.trim();
@@ -4303,7 +4305,7 @@
 
   async function apiPut(path, body) {
     const headers = { 'Content-Type': 'application/json' };
-    if (path.startsWith('/api/admin')) {
+    if (path.startsWith('/api/admin') || path.startsWith('/api/ai/config') || path.startsWith('/api/ai/test')) {
       headers['x-api-key'] = getAdminApiKey();
     }
     let res = await fetch(API_BASE + path, {
@@ -4311,8 +4313,8 @@
       headers,
       body: JSON.stringify(body)
     });
-    if (res.status === 401 && path.startsWith('/api/admin')) {
-      const entered = prompt('Admin authorization required. Please enter your Admin API key (default: ***REDACTED***):', getAdminApiKey());
+    if (res.status === 401 && (path.startsWith('/api/admin') || path.startsWith('/api/ai/config') || path.startsWith('/api/ai/test'))) {
+      const entered = prompt('Admin authorization required. Please enter your Admin API key:', getAdminApiKey());
       if (entered) {
         localStorage.setItem('study_hub_admin_key', entered.trim());
         headers['x-api-key'] = entered.trim();
@@ -4329,7 +4331,7 @@
 
   async function apiPatch(path, body) {
     const headers = { 'Content-Type': 'application/json' };
-    if (path.startsWith('/api/admin')) {
+    if (path.startsWith('/api/admin') || path.startsWith('/api/ai/config') || path.startsWith('/api/ai/test')) {
       headers['x-api-key'] = getAdminApiKey();
     }
     let res = await fetch(API_BASE + path, {
@@ -4337,8 +4339,8 @@
       headers,
       body: JSON.stringify(body)
     });
-    if (res.status === 401 && path.startsWith('/api/admin')) {
-      const entered = prompt('Admin authorization required. Please enter your Admin API key (default: ***REDACTED***):', getAdminApiKey());
+    if (res.status === 401 && (path.startsWith('/api/admin') || path.startsWith('/api/ai/config') || path.startsWith('/api/ai/test'))) {
+      const entered = prompt('Admin authorization required. Please enter your Admin API key:', getAdminApiKey());
       if (entered) {
         localStorage.setItem('study_hub_admin_key', entered.trim());
         headers['x-api-key'] = entered.trim();
@@ -4355,12 +4357,12 @@
 
   async function apiDelete(path) {
     const headers = {};
-    if (path.startsWith('/api/admin')) {
+    if (path.startsWith('/api/admin') || path.startsWith('/api/ai/config') || path.startsWith('/api/ai/test')) {
       headers['x-api-key'] = getAdminApiKey();
     }
     let res = await fetch(API_BASE + path, { method: 'DELETE', headers });
-    if (res.status === 401 && path.startsWith('/api/admin')) {
-      const entered = prompt('Admin authorization required. Please enter your Admin API key (default: ***REDACTED***):', getAdminApiKey());
+    if (res.status === 401 && (path.startsWith('/api/admin') || path.startsWith('/api/ai/config') || path.startsWith('/api/ai/test'))) {
+      const entered = prompt('Admin authorization required. Please enter your Admin API key:', getAdminApiKey());
       if (entered) {
         localStorage.setItem('study_hub_admin_key', entered.trim());
         headers['x-api-key'] = entered.trim();
@@ -4380,7 +4382,7 @@
     const container = document.getElementById('guide-container');
     try {
       const md = await apiGet('/api/guide');
-      container.innerHTML = window.marked ? window.marked.parse(md) : md.replace(/\n/g,'<br>');
+      container.innerHTML = window.marked ? (window.DOMPurify ? window.DOMPurify.sanitize(window.marked.parse(md)) : window.marked.parse(md)) : md.replace(/\n/g,'<br>');
       guideLoaded = true;
     } catch (err) {
       container.innerHTML = '<p class="muted">Could not load guide.</p>';
@@ -4409,9 +4411,7 @@
     if (!providerSelect) return;
 
     try {
-      const res = await fetch(API_BASE + '/api/ai/config');
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      aiConfigData = await res.json();
+      aiConfigData = await apiGet('/api/ai/config');
     } catch (err) {
       console.warn('Could not load AI config:', err);
       return;

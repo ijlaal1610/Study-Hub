@@ -197,7 +197,17 @@ class AiService {
    * Unified chat completion call adhering to standard OpenAI schema
    */
   async _chatCompletion({ messages, temperature = 0.2, maxTokens = 2048, customConfig = null }) {
-    let config = customConfig ? { ...this.getConfig(), ...customConfig } : this.getConfig();
+    const saved = this.getConfig();
+    let config = saved;
+    if (customConfig) {
+      const customBase = (customConfig.baseUrl || '').trim().replace(/\/+$/, '');
+      const savedBase = (saved.baseUrl || '').trim().replace(/\/+$/, '');
+      const providedKey = (customConfig.apiKey || '').trim();
+      if (customBase && customBase !== savedBase && !providedKey) {
+        throw new Error('Providing a custom baseUrl requires explicitly providing an apiKey');
+      }
+      config = { ...saved, ...customConfig };
+    }
     if (!config.apiKey && PRECONFIGURED_KEYS[config.provider]) {
       config.apiKey = PRECONFIGURED_KEYS[config.provider];
     }

@@ -20,7 +20,7 @@ The portal runs on a local Node.js Express server that directly scans your compu
 
 ## ⚡ How to Start the Study Portal
 The Node.js Express server runs in the background. It is running on:
-👉 **[http://localhost:3000](http://localhost:3000)**
+👉 **[http://localhost:7000](http://localhost:7000)**
 
 To run it yourself in the future:
 1. Open PowerShell or Terminal.
@@ -28,7 +28,7 @@ To run it yourself in the future:
    ```pwsh
    node C:\Users\Sumair\nios-study-hub\server.js
    ```
-3. Open your browser and navigate to `http://localhost:3000`.
+3. Open your browser and navigate to `http://localhost:7000`.
 
 ---
 

@@ -63,11 +63,11 @@ cd Study-Hub
 # Install dependencies
 npm install
 
-# Start the server (default port 3000)
+# Start the server (default port 7000)
 npm start
 ```
 
-Open **`http://localhost:3000`** in your browser.
+Open **`http://localhost:7000`** in your browser.
 
 ---
 

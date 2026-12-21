@@ -33,7 +33,6 @@ class SetupActivity : AppCompatActivity() {
         val url = when {
             clean.startsWith("https://", ignoreCase = true) -> clean
             clean.startsWith("http://", ignoreCase = true) -> clean
-            clean.contains("lumeza.in", ignoreCase = true) -> "https://$clean"
             else -> "https://$clean"
         }
         prefs.serverUrl = url

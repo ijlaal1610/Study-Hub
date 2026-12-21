@@ -59,24 +59,28 @@ jobs:
 
       # ── 5. Keystore setup ─────────────────────────────────────────
       - name: Prepare release keystore
+        id: keystore
         run: |
           if [ -n "${{ secrets.KEYSTORE_BASE64 }}" ]; then
             echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > android/app/release.keystore
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          elif [[ "${{ github.ref }}" == refs/tags/* ]]; then
+            echo "::error::KEYSTORE_BASE64 secret is required for tagged release builds."
+            exit 1
           else
-            keytool -genkeypair -v -keystore android/app/release.keystore \
-              -alias studyhub -keyalg RSA -keysize 2048 -validity 10000 \
-              -storepass ***REDACTED*** -keypass ***REDACTED*** \
-              -dname "CN=StudyHub, OU=Education, O=Lumeza, L=NewDelhi, ST=Delhi, C=IN"
+            echo "::warning::KEYSTORE_BASE64 not set; skipping release APK to preserve signing key consistency."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
           fi
 
       # ── 6. Build debug and release APKs ───────────────────────────
       - name: Build release APK
+        if: steps.keystore.outputs.ready == 'true'
         working-directory: android
         env:
           KEYSTORE_PATH: ${{ github.workspace }}/android/app/release.keystore
-          KEYSTORE_PASSWORD: ***REDACTED***
-          KEY_ALIAS: studyhub
-          KEY_PASSWORD: ***REDACTED***
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: ./gradlew assembleRelease --no-daemon --stacktrace
 
       - name: Build debug APK
@@ -85,6 +89,7 @@ jobs:
 
       # ── 7. Upload artifacts ───────────────────────────────────────
       - name: Upload release APK artifact
+        if: steps.keystore.outputs.ready == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: nios-study-hub-release-${{ github.run_number }}

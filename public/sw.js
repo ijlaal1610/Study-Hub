@@ -1,4 +1,4 @@
-const STATIC_CACHE = 'study-hub-static-v11';
+const STATIC_CACHE = 'study-hub-static-v12';
 const OFFLINE_STORAGE_CACHE = 'study-hub-offline-v1';
 const RUNTIME_API_CACHE = 'study-hub-runtime-v2';
 
@@ -12,6 +12,7 @@ const STATIC_ASSETS = [
   '/icon.png',
   '/assets/icons/icon-192.png',
   '/assets/icons/icon-512.png',
+  '/libs/dompurify/purify.min.js',
   '/libs/marked/marked.min.js',
   '/libs/katex/katex.min.css',
   '/libs/katex/katex.min.js',

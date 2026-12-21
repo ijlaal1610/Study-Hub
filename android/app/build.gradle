@@ -22,9 +22,9 @@ android {
             def keystoreFile = file(keystorePath)
             if (keystoreFile.exists()) {
                 storeFile     keystoreFile
-                storePassword System.getenv("KEYSTORE_PASSWORD") ?: "***REDACTED***"
+                storePassword System.getenv("KEYSTORE_PASSWORD") ?: ""
                 keyAlias      System.getenv("KEY_ALIAS")         ?: "studyhub"
-                keyPassword   System.getenv("KEY_PASSWORD")      ?: "***REDACTED***"
+                keyPassword   System.getenv("KEY_PASSWORD")      ?: ""
             }
         }
     }

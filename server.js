@@ -64,9 +64,31 @@ const upload = multer({
   limits: { fileSize: 50 * 1024 * 1024 } // 50 MB
 });
 
-const ADMIN_API_KEY = process.env.ADMIN_API_KEY || '***REDACTED***';
-const ADMIN_USER = process.env.ADMIN_USER || 'admin';
-const ADMIN_PASS = process.env.ADMIN_PASS || '***REDACTED***';
+const ADMIN_API_KEY = process.env.ADMIN_API_KEY || '';
+const ADMIN_USER = process.env.ADMIN_USER || '';
+const ADMIN_PASS = process.env.ADMIN_PASS || '';
+if (!ADMIN_API_KEY && !(ADMIN_USER && ADMIN_PASS)) {
+  console.warn('[security] WARNING: ADMIN_API_KEY / ADMIN_PASS not set in .env; admin routes will reject all requests.');
+}
+
+// Simple in-memory rate limiter for AI endpoints
+const aiRateMap = new Map();
+function aiRateLimit(req, res, next) {
+  const ip = req.ip || req.socket?.remoteAddress || 'unknown';
+  const now = Date.now();
+  const windowMs = 5 * 60 * 1000;
+  const maxReqs = 40;
+  const entry = aiRateMap.get(ip);
+  if (!entry || now - entry.start > windowMs) {
+    aiRateMap.set(ip, { start: now, count: 1 });
+    return next();
+  }
+  entry.count += 1;
+  if (entry.count > maxReqs) {
+    return res.status(429).json({ error: 'Too many AI requests. Please wait a few minutes.' });
+  }
+  return next();
+}
 
 function adminAuth(req, res, next) {
   if (!ADMIN_API_KEY && !(ADMIN_USER && ADMIN_PASS)) {
@@ -497,6 +519,7 @@ function getMaterialsDir(subjectKey) {
 
 app.get('/api/materials/:subjectKey', (req, res) => {
   const { subjectKey } = req.params;
+  if (!safeKey(subjectKey)) return res.status(400).json({ error: 'Invalid subject key' });
   const dir = getMaterialsDir(subjectKey);
   if (!fs.existsSync(dir)) return res.json({ materials: [] });
 
@@ -560,6 +583,7 @@ app.get('/api/materials/:subjectKey', (req, res) => {
 
 app.get('/api/materials/view/:subjectKey/:filename', (req, res) => {
   const { subjectKey, filename } = req.params;
+  if (!safeKey(subjectKey)) return res.status(400).json({ error: 'Invalid subject key' });
   const safeFilename = path.basename(filename);
   const dir = getMaterialsDir(subjectKey);
   const filepath = path.join(dir, safeFilename);
@@ -569,7 +593,7 @@ app.get('/api/materials/view/:subjectKey/:filename', (req, res) => {
 });
 
 // ------------------------------------------------------------------ AI Engine & Services
-app.get('/api/ai/config', (req, res) => {
+app.get('/api/ai/config', adminAuth, (req, res) => {
   if (!aiService) return res.status(503).json({ error: 'AI Service not initialized yet' });
   res.json(aiService.getPublicConfig());
 });
@@ -584,7 +608,7 @@ app.post('/api/ai/config', adminAuth, (req, res) => {
   }
 });
 
-app.post('/api/ai/test', async (req, res) => {
+app.post('/api/ai/test', adminAuth, async (req, res) => {
   if (!aiService) return res.status(503).json({ error: 'AI Service not initialized yet' });
   try {
     const result = await aiService.testConnection(req.body.config || null);
@@ -594,7 +618,7 @@ app.post('/api/ai/test', async (req, res) => {
   }
 });
 
-app.post('/api/ai/grade', async (req, res) => {
+app.post('/api/ai/grade', aiRateLimit, async (req, res) => {
   if (!aiService) return res.status(503).json({ error: 'AI Service not initialized yet' });
   try {
     const { question, modelAnswer, userAnswer, maxMarks } = req.body;
@@ -605,7 +629,7 @@ app.post('/api/ai/grade', async (req, res) => {
   }
 });
 
-app.post('/api/ai/simplify', async (req, res) => {
+app.post('/api/ai/simplify', aiRateLimit, async (req, res) => {
   if (!aiService) return res.status(503).json({ error: 'AI Service not initialized yet' });
   try {
     const { text, context, mode } = req.body;
