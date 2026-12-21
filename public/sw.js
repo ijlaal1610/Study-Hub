@@ -1,6 +1,6 @@
-const STATIC_CACHE = 'study-hub-static-v9';
+const STATIC_CACHE = 'study-hub-static-v10';
 const OFFLINE_STORAGE_CACHE = 'study-hub-offline-v1';
-const RUNTIME_API_CACHE = 'study-hub-runtime-v1';
+const RUNTIME_API_CACHE = 'study-hub-runtime-v2';
 
 const STATIC_ASSETS = [
   '/',
@@ -59,8 +59,9 @@ self.addEventListener('fetch', (event) => {
         return offlineMatch;
       }
 
-      // 2. Check static asset cache
-      const staticMatch = await caches.match(req);
+      // 2. Check static asset cache ONLY (so /api/* always tries network first)
+      const staticCache = await caches.open(STATIC_CACHE);
+      const staticMatch = await staticCache.match(req);
       if (staticMatch) {
         return staticMatch;
       }
@@ -72,6 +73,8 @@ self.addEventListener('fetch', (event) => {
           // Auto-cache successful API reads for offline resilience (excluding large download binaries unless user saved)
           if (url.pathname.startsWith('/api/subjects') || 
               url.pathname.startsWith('/api/notes/') ||
+              url.pathname.startsWith('/api/notes-old/') ||
+              url.pathname.startsWith('/api/qa-old/') ||
               url.pathname.startsWith('/api/qa/') ||
               url.pathname.startsWith('/api/mcq/') ||
               url.pathname.startsWith('/api/pyq/list') ||
