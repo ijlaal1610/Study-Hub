@@ -677,6 +677,19 @@ app.get('/api/materials/:subjectKey', (req, res) => {
   res.json({ materials: files });
 });
 
+app.get('/api/textbook-pdf/:subjectKey/:lessonNum', (req, res) => {
+  const { subjectKey, lessonNum } = req.params;
+  if (!safeKey(subjectKey)) return res.status(400).json({ error: 'Invalid subject key' });
+  const num = parseInt(lessonNum, 10);
+  if (!Number.isInteger(num) || num < 1 || num > 99) {
+    return res.status(400).json({ error: 'Invalid lesson number' });
+  }
+  const chFile = `Ch-${String(num).padStart(2, '0')}.pdf`;
+  const pdfPath = path.join('/mnt/oracle_sdc1/study_hub_materials', subjectKey, 'official_chapters', chFile);
+  if (!fs.existsSync(pdfPath)) return res.status(404).send('Chapter PDF not found');
+  res.sendFile(pdfPath, { headers: { 'Content-Type': 'application/pdf' } });
+});
+
 app.get('/api/materials/view/:subjectKey/:filename', (req, res) => {
   const { subjectKey, filename } = req.params;
   if (!safeKey(subjectKey)) return res.status(400).json({ error: 'Invalid subject key' });
