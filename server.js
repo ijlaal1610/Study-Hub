@@ -37,6 +37,7 @@ const Database = require('better-sqlite3');
 const { AiService } = require('./ai-service');
 
 const app  = express();
+app.set("trust proxy", 1);
 const PORT = process.env.PORT || 7000;
 
 let aiService = null;

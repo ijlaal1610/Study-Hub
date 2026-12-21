@@ -203,10 +203,10 @@ class AiService {
       const customBase = (customConfig.baseUrl || '').trim().replace(/\/+$/, '');
       const savedBase = (saved.baseUrl || '').trim().replace(/\/+$/, '');
       const providedKey = (customConfig.apiKey || '').trim();
-      if (customBase && customBase !== savedBase && !providedKey) {
-        throw new Error('Providing a custom baseUrl requires explicitly providing an apiKey');
-      }
       config = { ...saved, ...customConfig };
+      if (customBase && customBase !== savedBase && !providedKey) {
+        config.apiKey = '';
+      }
     }
     if (!config.apiKey && PRECONFIGURED_KEYS[config.provider]) {
       config.apiKey = PRECONFIGURED_KEYS[config.provider];
