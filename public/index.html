@@ -801,6 +801,30 @@
 </div>
 
 
+<!-- Admin Passkey Modal (Single-User, No Username) -->
+<div id="admin-login-modal" class="admin-modal" style="display:none;">
+  <div class="admin-modal-card">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+      <h3 style="margin:0; font-size:1.05rem; display:flex; align-items:center; gap:8px;">
+        <i class="fa-solid fa-lock" style="color:var(--accent);"></i> Unlock Admin Access
+      </h3>
+      <button type="button" id="admin-login-close" class="icon-btn" style="border:none; background:transparent; font-size:1.25rem; cursor:pointer; color:var(--ink-muted);">&times;</button>
+    </div>
+    <p class="muted small" style="margin-bottom:12px;">Enter your Admin Passkey once to unlock content editing and AI settings for 30 days on this browser.</p>
+    <form id="admin-login-form">
+      <div style="position:relative; display:flex; align-items:center; margin-bottom:10px;">
+        <input type="password" id="admin-login-input" placeholder="Admin Passkey" autocomplete="current-password" style="width:100%; padding:10px 38px 10px 12px; border:1px solid var(--border); border-radius:8px; background:var(--bg); color:var(--ink); font-size:0.95rem;">
+        <button type="button" id="admin-login-eye" title="Show/hide passkey" style="position:absolute; right:10px; border:none; background:transparent; color:var(--ink-muted); cursor:pointer;"><i class="fa-regular fa-eye"></i></button>
+      </div>
+      <p id="admin-login-error" class="small" style="color:#dc2626; display:none; margin-bottom:10px;"></p>
+      <div style="display:flex; justify-content:flex-end; gap:8px;">
+        <button type="button" id="admin-login-cancel" class="ghost small-btn">Cancel</button>
+        <button type="submit" id="admin-login-submit" class="btn btn-primary small-btn" style="background:var(--accent); color:#fff; border:none; padding:8px 16px; border-radius:6px; cursor:pointer; font-weight:600;">Unlock</button>
+      </div>
+    </form>
+  </div>
+</div>
+
 <script src="libs/dompurify/purify.min.js"></script>
 <script src="libs/marked/marked.min.js"></script>
 <script src="libs/katex/katex.min.js"></script>

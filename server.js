@@ -91,10 +91,51 @@ function aiRateLimit(req, res, next) {
   return next();
 }
 
+const COOKIE_NAME = 'study_hub_admin';
+function getSessionSecret() {
+  const baseKey = ADMIN_API_KEY || ADMIN_PASS;
+  return baseKey ? crypto.createHash('sha256').update('study-hub-session:' + baseKey).digest('hex') : '';
+}
+
+function makeAdminCookieValue() {
+  const secret = getSessionSecret();
+  if (!secret) return '';
+  const exp = String(Date.now() + 30 * 24 * 60 * 60 * 1000);
+  const sig = crypto.createHmac('sha256', secret).update(exp).digest('hex');
+  return `${exp}.${sig}`;
+}
+
+function verifyAdminCookie(req) {
+  const secret = getSessionSecret();
+  if (!secret) return false;
+  const rawCookie = String(req.headers.cookie || '');
+  const parts = rawCookie.split(';').map(s => s.trim());
+  const match = parts.find(p => p.startsWith(COOKIE_NAME + '='));
+  if (!match) return false;
+  const val = decodeURIComponent(match.slice(COOKIE_NAME.length + 1));
+  const [exp, sig] = val.split('.');
+  if (!exp || !sig || Number(exp) < Date.now()) return false;
+  const expected = crypto.createHmac('sha256', secret).update(exp).digest('hex');
+  try {
+    return crypto.timingSafeEqual(Buffer.from(sig, 'hex'), Buffer.from(expected, 'hex'));
+  } catch (_) {
+    return false;
+  }
+}
+
+function isValidAdminKey(candidate) {
+  if (!candidate) return false;
+  if (ADMIN_API_KEY && candidate === ADMIN_API_KEY) return true;
+  if (ADMIN_PASS && candidate === ADMIN_PASS) return true;
+  return false;
+}
+
 function adminAuth(req, res, next) {
-  if (!ADMIN_API_KEY && !(ADMIN_USER && ADMIN_PASS)) {
+  if (!ADMIN_API_KEY && !ADMIN_PASS) {
     return res.status(500).json({ error: 'Admin authentication is not configured' });
   }
+
+  if (verifyAdminCookie(req)) return next();
 
   const authHeader = String(req.headers.authorization || '').trim();
   const apiKeyHeader = String(req.headers['x-api-key'] || '').trim();
@@ -108,7 +149,7 @@ function adminAuth(req, res, next) {
     if (user === ADMIN_USER && pass === ADMIN_PASS) return next();
   }
 
-  if (token && ADMIN_API_KEY && token === ADMIN_API_KEY) return next();
+  if (isValidAdminKey(token)) return next();
   return res.status(401).json({ error: 'Unauthorized' });
 }
 
@@ -381,6 +422,24 @@ app.get('/api/search', (req, res) => {
 // ================================================================
 //  ADMIN API  — all under /api/admin
 // ================================================================
+
+app.post('/api/admin/login', aiRateLimit, (req, res) => {
+  if (!ADMIN_API_KEY && !ADMIN_PASS) {
+    return res.status(500).json({ error: 'Admin authentication is not configured' });
+  }
+  const key = String((req.body && req.body.key) || '').trim();
+  if (!isValidAdminKey(key)) {
+    return res.status(401).json({ error: 'Invalid admin passkey' });
+  }
+  const cookieVal = encodeURIComponent(makeAdminCookieValue());
+  res.setHeader('Set-Cookie', `${COOKIE_NAME}=${cookieVal}; HttpOnly; SameSite=Lax; Path=/; Max-Age=2592000`);
+  res.json({ success: true });
+});
+
+app.post('/api/admin/logout', (req, res) => {
+  res.setHeader('Set-Cookie', `${COOKIE_NAME}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0`);
+  res.json({ success: true });
+});
 
 app.use('/api/admin', adminAuth);
 

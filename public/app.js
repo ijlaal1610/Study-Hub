@@ -14,6 +14,87 @@
   // ---------------------------------------------------------------
   const API_BASE = window.location.protocol === 'file:' ? 'http://localhost:7000' : '';
 
+  let pendingUnlockPromise = null;
+  function promptAdminUnlock() {
+    if (pendingUnlockPromise) return pendingUnlockPromise;
+    pendingUnlockPromise = new Promise((resolve) => {
+      const modal = document.getElementById('admin-login-modal');
+      const form = document.getElementById('admin-login-form');
+      const input = document.getElementById('admin-login-input');
+      const errEl = document.getElementById('admin-login-error');
+      const eyeBtn = document.getElementById('admin-login-eye');
+      const closeBtn = document.getElementById('admin-login-close');
+      const cancelBtn = document.getElementById('admin-login-cancel');
+      const submitBtn = document.getElementById('admin-login-submit');
+
+      if (!modal || !form || !input) {
+        pendingUnlockPromise = null;
+        return resolve(false);
+      }
+
+      errEl.style.display = 'none';
+      errEl.textContent = '';
+      input.value = '';
+      input.type = 'password';
+      modal.style.display = 'flex';
+      setTimeout(() => input.focus(), 50);
+
+      function cleanup(result) {
+        modal.style.display = 'none';
+        form.onsubmit = null;
+        closeBtn.onclick = null;
+        cancelBtn.onclick = null;
+        eyeBtn.onclick = null;
+        pendingUnlockPromise = null;
+        resolve(result);
+      }
+
+      eyeBtn.onclick = () => {
+        input.type = input.type === 'password' ? 'text' : 'password';
+      };
+      closeBtn.onclick = () => cleanup(false);
+      cancelBtn.onclick = () => cleanup(false);
+
+      form.onsubmit = async (e) => {
+        e.preventDefault();
+        const key = input.value.trim();
+        if (!key) {
+          errEl.textContent = 'Please enter your Admin Passkey.';
+          errEl.style.display = 'block';
+          return;
+        }
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Checking…';
+        try {
+          const r = await fetch(API_BASE + '/api/admin/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin',
+            body: JSON.stringify({ key })
+          });
+          if (!r.ok) {
+            const d = await r.json().catch(() => ({}));
+            errEl.textContent = d.error || 'Invalid passkey.';
+            errEl.style.display = 'block';
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'Unlock';
+            return;
+          }
+          localStorage.removeItem('study_hub_admin_key');
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Unlock';
+          cleanup(true);
+        } catch (err) {
+          errEl.textContent = 'Network error. Please try again.';
+          errEl.style.display = 'block';
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Unlock';
+        }
+      };
+    });
+    return pendingUnlockPromise;
+  }
+
   function getAdminApiKey() {
     return localStorage.getItem('study_hub_admin_key') || '';
   }
@@ -32,10 +113,8 @@
     }
     let res = await fetch(API_BASE + path, { headers });
     if (res.status === 401 && (path.startsWith('/api/admin') || path.startsWith('/api/ai/config') || path.startsWith('/api/ai/test'))) {
-      const entered = prompt('Admin authorization required. Please enter your Admin API key:', getAdminApiKey());
-      if (entered) {
-        localStorage.setItem('study_hub_admin_key', entered.trim());
-        headers['x-api-key'] = entered.trim();
+      if (await promptAdminUnlock()) {
+        delete headers['x-api-key'];
         res = await fetch(API_BASE + path, { headers });
       }
     }
@@ -55,10 +134,8 @@
       body: JSON.stringify(body)
     });
     if (res.status === 401 && (path.startsWith('/api/admin') || path.startsWith('/api/ai/config') || path.startsWith('/api/ai/test') || path.startsWith('/api/ai/generate-chapter'))) {
-      const entered = prompt('Admin authorization required. Please enter your Admin API key:', getAdminApiKey());
-      if (entered) {
-        localStorage.setItem('study_hub_admin_key', entered.trim());
-        headers['x-api-key'] = entered.trim();
+      if (await promptAdminUnlock()) {
+        delete headers['x-api-key'];
         res = await fetch(API_BASE + path, {
           method: 'POST',
           headers,
@@ -3636,12 +3713,10 @@
     const btn = document.getElementById('btn-manage-admin-key');
     if (!btn || btn.dataset.bound) return;
     btn.dataset.bound = 'true';
-    btn.addEventListener('click', () => {
-      const current = getAdminApiKey();
-      const entered = prompt('Enter Admin API Key:', current);
-      if (entered !== null) {
-        localStorage.setItem('study_hub_admin_key', entered.trim());
-        alert('Admin API key saved.');
+    btn.addEventListener('click', async () => {
+      const ok = await promptAdminUnlock();
+      if (ok) {
+        showToast('Admin access unlocked for 30 days.');
         loadManagePage();
       }
     });
@@ -4260,12 +4335,10 @@
         const headers = { 'x-api-key': getAdminApiKey() };
         let res = await fetch(API_BASE + '/api/admin/upload-pdf', { method: 'POST', headers, body: formData });
         if (res.status === 401) {
-          const entered = prompt('Admin authorization required. Please enter your Admin API key:', getAdminApiKey());
-          if (entered) {
-            localStorage.setItem('study_hub_admin_key', entered.trim());
-            headers['x-api-key'] = entered.trim();
-            res = await fetch(API_BASE + '/api/admin/upload-pdf', { method: 'POST', headers, body: formData });
-          }
+          if (await promptAdminUnlock()) {
+        delete headers['x-api-key'];
+        res = await fetch(API_BASE + '/api/admin/upload-pdf', { method: 'POST', headers, body: formData });
+      }
         }
         if (!res.ok) { const e = await res.json(); throw new Error(e.error || res.status); }
         const data = await res.json();
@@ -4314,10 +4387,8 @@
       body: JSON.stringify(body)
     });
     if (res.status === 401 && (path.startsWith('/api/admin') || path.startsWith('/api/ai/config') || path.startsWith('/api/ai/test'))) {
-      const entered = prompt('Admin authorization required. Please enter your Admin API key:', getAdminApiKey());
-      if (entered) {
-        localStorage.setItem('study_hub_admin_key', entered.trim());
-        headers['x-api-key'] = entered.trim();
+      if (await promptAdminUnlock()) {
+        delete headers['x-api-key'];
         res = await fetch(API_BASE + path, {
           method: 'PUT',
           headers,
@@ -4340,10 +4411,8 @@
       body: JSON.stringify(body)
     });
     if (res.status === 401 && (path.startsWith('/api/admin') || path.startsWith('/api/ai/config') || path.startsWith('/api/ai/test'))) {
-      const entered = prompt('Admin authorization required. Please enter your Admin API key:', getAdminApiKey());
-      if (entered) {
-        localStorage.setItem('study_hub_admin_key', entered.trim());
-        headers['x-api-key'] = entered.trim();
+      if (await promptAdminUnlock()) {
+        delete headers['x-api-key'];
         res = await fetch(API_BASE + path, {
           method: 'PATCH',
           headers,
@@ -4362,10 +4431,8 @@
     }
     let res = await fetch(API_BASE + path, { method: 'DELETE', headers });
     if (res.status === 401 && (path.startsWith('/api/admin') || path.startsWith('/api/ai/config') || path.startsWith('/api/ai/test'))) {
-      const entered = prompt('Admin authorization required. Please enter your Admin API key:', getAdminApiKey());
-      if (entered) {
-        localStorage.setItem('study_hub_admin_key', entered.trim());
-        headers['x-api-key'] = entered.trim();
+      if (await promptAdminUnlock()) {
+        delete headers['x-api-key'];
         res = await fetch(API_BASE + path, { method: 'DELETE', headers });
       }
     }

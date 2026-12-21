@@ -3022,3 +3022,25 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 [data-theme="dark"] .study-box-mnemonic strong:first-child {
   color: #fcd34d;
 }
+
+/* ---- Single-User Admin Passkey Modal ---- */
+.admin-modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.52);
+  backdrop-filter: blur(3px);
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.admin-modal-card {
+  width: 100%;
+  max-width: 390px;
+  background: var(--bg-elevated, var(--bg-card));
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 20px;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.28);
+}
