@@ -314,9 +314,6 @@
           : lesson.noteFile.replace(/_Notes\.md$/i, `_${type.toUpperCase()}.md`).replace(/Notes\.md$/i, `${type.toUpperCase()}.md`));
 
     const cached = await cacheGet(subjectKey, lesson.number, type);
-    if (cacheFirst && cached !== null) {
-      return cached;
-    }
 
     const url = `/api/${type}/${encodeURIComponent(subjectKey)}/${encodeURIComponent(filename)}`;
     if (!navigator.onLine && cached !== null) {
