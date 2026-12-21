@@ -1,3 +1,4 @@
+const nodeCrypto = require('crypto');
 /**
  * NIOS Study Hub — Backend Server v2
  * SQLite via better-sqlite3 (native driver) + Express.
@@ -94,14 +95,14 @@ function aiRateLimit(req, res, next) {
 const COOKIE_NAME = 'study_hub_admin';
 function getSessionSecret() {
   const baseKey = ADMIN_API_KEY || ADMIN_PASS;
-  return baseKey ? crypto.createHash('sha256').update('study-hub-session:' + baseKey).digest('hex') : '';
+  return baseKey ? nodeCrypto.createHash('sha256').update('study-hub-session:' + baseKey).digest('hex') : '';
 }
 
 function makeAdminCookieValue() {
   const secret = getSessionSecret();
   if (!secret) return '';
   const exp = String(Date.now() + 30 * 24 * 60 * 60 * 1000);
-  const sig = crypto.createHmac('sha256', secret).update(exp).digest('hex');
+  const sig = nodeCrypto.createHmac('sha256', secret).update(exp).digest('hex');
   return `${exp}.${sig}`;
 }
 
@@ -115,9 +116,9 @@ function verifyAdminCookie(req) {
   const val = decodeURIComponent(match.slice(COOKIE_NAME.length + 1));
   const [exp, sig] = val.split('.');
   if (!exp || !sig || Number(exp) < Date.now()) return false;
-  const expected = crypto.createHmac('sha256', secret).update(exp).digest('hex');
+  const expected = nodeCrypto.createHmac('sha256', secret).update(exp).digest('hex');
   try {
-    return crypto.timingSafeEqual(Buffer.from(sig, 'hex'), Buffer.from(expected, 'hex'));
+    return nodeCrypto.timingSafeEqual(Buffer.from(sig, 'hex'), Buffer.from(expected, 'hex'));
   } catch (_) {
     return false;
   }
