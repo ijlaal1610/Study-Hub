@@ -2941,9 +2941,18 @@
     textbookActiveLesson = lessonNumber;
 
     const bookBadge = document.getElementById('textbook-book-badge');
-    const isBook1 = lessonNumber <= 17;
     if (bookBadge) {
-      bookBadge.textContent = isBook1 ? 'Book 1 (Lessons 1–17)' : 'Book 2 (Lessons 18–29)';
+      if (subjectKey === 'Accountancy_Class12') {
+        bookBadge.textContent = lessonNumber <= 13 ? 'Book 1 (Lessons 1–13)' : lessonNumber <= 25 ? 'Book 2 (Lessons 14–25)' : 'Book 3 (Lessons 26–38)';
+      } else if (subjectKey === 'Business_Studies_Class12') {
+        bookBadge.textContent = lessonNumber <= 13 ? 'Book 1 (Lessons 1–13)' : 'Book 2 (Lessons 14–23)';
+      } else if (subjectKey === 'English_Class12') {
+        bookBadge.textContent = lessonNumber <= 14 ? 'Book 1 (Lessons 1–14)' : 'Book 2 (Lessons 15–27)';
+      } else if (subjectKey === 'Data_Entry_Class12') {
+        bookBadge.textContent = 'Complete Book (Lessons 1–10)';
+      } else {
+        bookBadge.textContent = lessonNumber <= 17 ? 'Book 1 (Lessons 1–17)' : 'Book 2 (Lessons 18–29)';
+      }
     }
 
     const articleEl = document.getElementById('textbook-article');
@@ -3254,7 +3263,7 @@
     if (!articleEl || !tocEl) return;
     const headings = articleEl.querySelectorAll('h2, h3, h4');
     if (!headings.length) {
-      tocEl.innerHTML = '<li class="muted small">No section headings found.</li>';
+      tocEl.innerHTML = '<li class="muted small">Use PDF View for full scanned pages & diagrams.</li>';
       return;
     }
 
