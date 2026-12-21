@@ -13,3 +13,5 @@ test_*.py
 test_*.md
 .env
 .env.*
+data/
+import_*.py
