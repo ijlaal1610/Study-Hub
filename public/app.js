@@ -2147,7 +2147,7 @@
     // Split on markdown headings denoting questions: ## Q..., ### Q..., #### Q..., etc.
     const blocks = raw.split(/\n(?=#{2,5}\s*(?:Q\d+|Question\s*\d+|\d+\.))/i);
     blocks.forEach((block) => {
-      const qMatch = block.match(/^#{2,5}\s*(?:Q\d+\.?|Question\s*\d+\.?|\d+\.)?\s*([^\n]+)([\s\S]*?)(?=\*\*Answer:?|\Z)/i);
+      const qMatch = block.match(/^#{2,5}\s*(?:Q\d+\.?|Question\s*\d+\.?|\d+\.)?\s*([^\n]+)([\s\S]*?)(?=\*\*Answer:?|$)/i);
       if (!qMatch) return;
 
       const title = qMatch[1].trim();
@@ -2157,7 +2157,7 @@
         question += '\n' + extra;
       }
 
-      const aMatch = block.match(/\*\*Answer:?\*\*\s*([\s\S]+?)(?=\n---\s*|\n#{2,5}|\Z)/i);
+      const aMatch = block.match(/\*\*Answer:?\*\*\s*([\s\S]+?)(?=\n---\s*|\n#{2,5}|$)/i);
       if (!aMatch) return;
 
       let answer = aMatch[1].trim().replace(/\n---\s*$/, '').trim();
@@ -2382,7 +2382,7 @@
     const seen = new Set();
 
     // Strategy 1: Dedicated Definitions / Glossary / Key Terms section
-    const defSectionMatch = rawMarkdown.match(/##\s*(?:\d+\.?\s*)?(?:Definitions|Key Terms|Glossary)[\s\S]*?(?=\n##|\Z)/i);
+    const defSectionMatch = rawMarkdown.match(/##\s*(?:\d+\.?\s*)?(?:Definitions|Key Terms|Glossary)[\s\S]*?(?=\n##|$)/i);
     if (defSectionMatch) {
       const sectionText = defSectionMatch[0];
       const bulletRegex = /^\s*[*+-]\s*\*\*([^*\n:]+?):?\*\*\s*[:\u2014-]?\s*([^\n]+)/gm;

@@ -1,4 +1,4 @@
-const STATIC_CACHE = 'study-hub-static-v10';
+const STATIC_CACHE = 'study-hub-static-v11';
 const OFFLINE_STORAGE_CACHE = 'study-hub-offline-v1';
 const RUNTIME_API_CACHE = 'study-hub-runtime-v2';
 
