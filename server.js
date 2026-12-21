@@ -117,7 +117,7 @@ CREATE TABLE IF NOT EXISTS lessons (
 CREATE TABLE IF NOT EXISTS lesson_content (
   id         INTEGER PRIMARY KEY AUTOINCREMENT,
   lesson_id  INTEGER NOT NULL REFERENCES lessons(id) ON DELETE CASCADE,
-  type       TEXT NOT NULL CHECK(type IN ('notes','notes_old','qa','mcq','textbook')),
+  type       TEXT NOT NULL CHECK(type IN ('notes','notes_old','qa','qa_old','mcq','textbook')),
   content    TEXT NOT NULL DEFAULT '',
   updated_at TEXT DEFAULT (datetime('now')),
   UNIQUE(lesson_id, type)
@@ -316,6 +316,7 @@ function contentRoute(type) {
 app.get('/api/notes/:subjectKey/:filename',     contentRoute('notes'));
 app.get('/api/notes-old/:subjectKey/:filename', contentRoute('notes_old'));
 app.get('/api/qa/:subjectKey/:filename',       contentRoute('qa'));
+app.get('/api/qa-old/:subjectKey/:filename',   contentRoute('qa_old'));
 app.get('/api/mcq/:subjectKey/:filename',      contentRoute('mcq'));
 app.get('/api/textbook/:subjectKey/:filename', contentRoute('textbook'));
 

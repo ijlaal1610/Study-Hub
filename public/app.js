@@ -309,7 +309,9 @@
     const { cacheFirst = false, cacheIfFetched = true } = options;
     const filename = (type === 'notes' || type === 'notes-old')
       ? lesson.noteFile
-      : lesson.noteFile.replace(/_Notes\.md$/i, `_${type.toUpperCase()}.md`).replace(/Notes\.md$/i, `${type.toUpperCase()}.md`);
+      : (type === 'qa-old'
+          ? lesson.noteFile.replace(/_Notes\.md$/i, '_QA.md').replace(/Notes\.md$/i, 'QA.md')
+          : lesson.noteFile.replace(/_Notes\.md$/i, `_${type.toUpperCase()}.md`).replace(/Notes\.md$/i, `${type.toUpperCase()}.md`));
 
     const cached = await cacheGet(subjectKey, lesson.number, type);
     if (cacheFirst && cached !== null) {
@@ -1281,7 +1283,7 @@
     }
 
     if (lesson.hasQA) {
-      loadQA(subjectKey, lesson);
+      loadQA(subjectKey, lesson, 'qa-wrap', effectiveVer === 'old' ? 'qa-old' : 'qa');
     } else {
       document.getElementById('qa-wrap').innerHTML = '<p class="muted small">No Q&amp;A available for this lesson.</p>';
     }
@@ -1292,6 +1294,17 @@
     const withMath = parseMathExpressions(rawMarkdown);
     const html = window.marked ? window.marked.parse(withMath) : withMath;
     viewer.innerHTML = html;
+    // Tag Why? and Mnemonic:/Remember: callout boxes (from study-notes convention)
+    viewer.querySelectorAll('p').forEach((p) => {
+      const strong = p.querySelector('strong:first-child');
+      if (!strong) return;
+      const txt = (strong.textContent || '').trim().toLowerCase();
+      if (txt.startsWith('why')) {
+        p.classList.add('study-box', 'study-box-why');
+      } else if (txt.startsWith('mnemonic') || txt.startsWith('remember')) {
+        p.classList.add('study-box', 'study-box-mnemonic');
+      }
+    });
     // re-apply any saved highlights for this lesson
     applySavedHighlightsToDom();
   }
@@ -1957,14 +1970,15 @@
   // ---------------------------------------------------------------
   // 14. Q&A — Write-to-Compare active recall tester
   // ---------------------------------------------------------------
-  async function loadQA(subjectKey, lesson, containerId) {
+  async function loadQA(subjectKey, lesson, containerId, qaType) {
     containerId = containerId || 'qa-wrap';
+    qaType = qaType || 'qa';
     const wrap = document.getElementById(containerId);
     wrap.innerHTML = '<p class="muted small">Loading questions…</p>';
 
     const qaFilename = lesson.noteFile.replace(/Notes\.md$/i, 'QA.md').replace(/_Notes\.md$/i, '_QA.md');
     try {
-      const raw = await getLessonContent('qa', subjectKey, lesson, { cacheFirst: true });
+      const raw = await getLessonContent(qaType, subjectKey, lesson, { cacheFirst: true });
       if (!raw || !raw.trim()) throw new Error('No QA content');
       renderQA(raw, containerId);
     } catch (err) {
